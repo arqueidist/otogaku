@@ -1,0 +1,162 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  exportBackupCode,
+  getTodayIso,
+  importBackupCode,
+  loadProgress,
+  ProgressState,
+  recordActivity,
+  saveProgress,
+  TrackScratchpad,
+  UserSettings,
+} from './progressStore';
+
+interface AppContextValue {
+  progress: ProgressState;
+  completeLesson: (lessonId: string, stars: 1 | 2 | 3, score: number, codexIds: string[]) => void;
+  unlockCodex: (codexIds: string[]) => void;
+  recordArcadeScore: (modeKey: string, score: number, xpGain: number) => void;
+  recordStaffAttempt: (bucketKey: string, isCorrect: boolean, sprintScore?: number) => void;
+  saveTrackScratchpad: (trackId: string, pad: TrackScratchpad) => void;
+  updateSettings: (patch: Partial<UserSettings>) => void;
+  exportCode: () => string;
+  importCode: (code: string) => { ok: true } | { ok: false; error: string };
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
+    saveProgress(progress);
+  }, [progress]);
+
+  const completeLesson = useCallback(
+    (lessonId: string, stars: 1 | 2 | 3, score: number, codexIds: string[]) => {
+      setProgress((prev) => {
+        const existing = prev.completedLessons[lessonId];
+        const bestStars = existing ? (Math.max(existing.stars, stars) as 1 | 2 | 3) : stars;
+        const bestScore = existing ? Math.max(existing.bestScore, score) : score;
+        const xpGain = existing ? 20 : 60 + stars * 15;
+        const withActivity = recordActivity(prev, getTodayIso(), xpGain);
+        return {
+          ...withActivity,
+          completedLessons: {
+            ...withActivity.completedLessons,
+            [lessonId]: { stars: bestStars, bestScore },
+          },
+          unlockedCodexIds: Array.from(new Set([...withActivity.unlockedCodexIds, ...codexIds])),
+        };
+      });
+    },
+    []
+  );
+
+  const unlockCodex = useCallback((codexIds: string[]) => {
+    setProgress((prev) => ({
+      ...prev,
+      unlockedCodexIds: Array.from(new Set([...prev.unlockedCodexIds, ...codexIds])),
+    }));
+  }, []);
+
+  const recordArcadeScore = useCallback((modeKey: string, score: number, xpGain: number) => {
+    setProgress((prev) => {
+      const withActivity = recordActivity(prev, getTodayIso(), xpGain);
+      const best = Math.max(withActivity.arcadeHighScores[modeKey] ?? 0, score);
+      return {
+        ...withActivity,
+        arcadeHighScores: {
+          ...withActivity.arcadeHighScores,
+          [modeKey]: best,
+        },
+      };
+    });
+  }, []);
+
+  const recordStaffAttempt = useCallback((bucketKey: string, isCorrect: boolean, sprintScore?: number) => {
+    setProgress((prev) => {
+      const curr = prev.staffStats[bucketKey] ?? { attempts: 0, correct: 0, bestSprint: 0 };
+      const withActivity = recordActivity(prev, getTodayIso(), isCorrect ? 6 : 2);
+      return {
+        ...withActivity,
+        staffStats: {
+          ...withActivity.staffStats,
+          [bucketKey]: {
+            attempts: curr.attempts + 1,
+            correct: curr.correct + (isCorrect ? 1 : 0),
+            bestSprint:
+              sprintScore !== undefined ? Math.max(curr.bestSprint, sprintScore) : curr.bestSprint,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const saveTrackScratchpad = useCallback((trackId: string, pad: TrackScratchpad) => {
+    setProgress((prev) => ({
+      ...prev,
+      transcriberNotes: {
+        ...prev.transcriberNotes,
+        [trackId]: pad,
+      },
+    }));
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<UserSettings>) => {
+    setProgress((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        ...patch,
+      },
+    }));
+  }, []);
+
+  const exportCode = useCallback(() => exportBackupCode(progress), [progress]);
+
+  const importCode = useCallback((code: string): { ok: true } | { ok: false; error: string } => {
+    const res = importBackupCode(code);
+    if (!res.ok) return res;
+    setProgress(res.state);
+    return { ok: true };
+  }, []);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      progress,
+      completeLesson,
+      unlockCodex,
+      recordArcadeScore,
+      recordStaffAttempt,
+      saveTrackScratchpad,
+      updateSettings,
+      exportCode,
+      importCode,
+    }),
+    [
+      progress,
+      completeLesson,
+      unlockCodex,
+      recordArcadeScore,
+      recordStaffAttempt,
+      saveTrackScratchpad,
+      updateSettings,
+      exportCode,
+      importCode,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export function useAppStore(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useAppStore must be used inside AppProvider');
+  return ctx;
+}

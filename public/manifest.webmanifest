@@ -1,0 +1,19 @@
+{
+  "name": "OtoGaku 音学工坊",
+  "short_name": "音学工坊",
+  "description": "钢琴与贝斯实用乐理、日系扒谱练耳与五线谱学习站",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#F5F6FA",
+  "background_color": "#F5F6FA",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

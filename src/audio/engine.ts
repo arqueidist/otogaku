@@ -1,0 +1,368 @@
+import * as Tone from 'tone';
+import {
+  compileProgressionEvents,
+  GrooveStyle,
+  KeyId,
+  midiToNoteName,
+  ResolvedChord,
+  ScheduledBarEvents,
+} from '../theory';
+
+export interface StemState {
+  piano: boolean;
+  bass: boolean;
+  drums: boolean;
+}
+
+export interface LoopOptions {
+  bars: string[];
+  keyId: KeyId;
+  style: GrooveStyle;
+  bpm: number;
+  rate?: number;
+  stems?: StemState;
+  loop?: boolean;
+  onBarChange?: (
+    barIndex: number,
+    chord: ResolvedChord,
+    activePiano: number[],
+    activeBass: number
+  ) => void;
+  onComplete?: () => void;
+}
+
+export function computeLoopBarStep(
+  step: number,
+  barCount: number,
+  repeat: boolean
+): { barIndex: number; stepInBar: number } | null {
+  if (barCount <= 0) return null;
+  const totalSteps = barCount * 16;
+  if (!repeat && step >= totalSteps) return null;
+  const wrappedStep = ((step % totalSteps) + totalSteps) % totalSteps;
+  return {
+    barIndex: Math.floor(wrappedStep / 16),
+    stepInBar: wrappedStep % 16,
+  };
+}
+
+class OtoGakuAudioEngine {
+  private initialized = false;
+  private ready = false;
+  private readyListeners = new Set<(ready: boolean) => void>();
+  private stopListeners = new Set<() => void>();
+  private stateChangeBound = false;
+
+  private piano: Tone.PolySynth | null = null;
+  private bass: Tone.MonoSynth | null = null;
+  private kick: Tone.MembraneSynth | null = null;
+  private snare: Tone.NoiseSynth | null = null;
+  private hat: Tone.NoiseSynth | null = null;
+
+  private loopEventId: number | null = null;
+  private loopGen = 0;
+  private seqGen = 0;
+  private loopBars: ScheduledBarEvents[] = [];
+  private loopStems: StemState = { piano: true, bass: true, drums: true };
+  private loopBpm = 120;
+  private loopRate = 1;
+  private loopRepeat = true;
+  private loopStep = 0;
+  private loopOnBarChange?: LoopOptions['onBarChange'];
+  private loopOnComplete?: LoopOptions['onComplete'];
+  private sequenceTimers: number[] = [];
+
+  private ensureInstruments() {
+    if (this.initialized) return;
+    this.initialized = true;
+
+    const masterLimiter = new Tone.Limiter(-2).toDestination();
+    const reverb = new Tone.Reverb({ decay: 1.6, wet: 0.16 }).connect(masterLimiter);
+    const pianoFilter = new Tone.Filter({ type: 'lowpass', frequency: 3400, Q: 0.6 }).connect(reverb);
+
+    // Warm acoustic/electric-piano blend (never harsh sine/square)
+    this.piano = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: 'fatsine',
+        count: 3,
+        spread: 12,
+      },
+      envelope: {
+        attack: 0.008,
+        decay: 0.75,
+        sustain: 0.24,
+        release: 0.95,
+      },
+      volume: -6,
+    }).connect(pianoFilter);
+
+    // Punchy J-Rock / Idol electric bass
+    const bassComp = new Tone.Compressor({ threshold: -16, ratio: 3.5 }).connect(masterLimiter);
+    this.bass = new Tone.MonoSynth({
+      oscillator: { type: 'sawtooth' },
+      filter: { type: 'lowpass', Q: 1.4, rolloff: -24 },
+      envelope: {
+        attack: 0.006,
+        decay: 0.35,
+        sustain: 0.52,
+        release: 0.22,
+      },
+      filterEnvelope: {
+        attack: 0.004,
+        decay: 0.18,
+        sustain: 0.22,
+        release: 0.15,
+        baseFrequency: 170,
+        octaves: 2.6,
+      },
+      volume: -4,
+    }).connect(bassComp);
+
+    this.kick = new Tone.MembraneSynth({
+      pitchDecay: 0.045,
+      octaves: 5,
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.002, decay: 0.26, sustain: 0, release: 0.2 },
+      volume: -5,
+    }).connect(masterLimiter);
+
+    const snareFilter = new Tone.Filter({ type: 'bandpass', frequency: 1900, Q: 0.9 }).connect(masterLimiter);
+    this.snare = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.002, decay: 0.14, sustain: 0, release: 0.05 },
+      volume: -10,
+    }).connect(snareFilter);
+
+    const hatFilter = new Tone.Filter({ type: 'highpass', frequency: 7200 }).connect(masterLimiter);
+    this.hat = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
+      volume: -16,
+    }).connect(hatFilter);
+
+    if (!this.stateChangeBound) {
+      this.stateChangeBound = true;
+      try {
+        const raw = Tone.getContext().rawContext;
+        if (raw && typeof raw.addEventListener === 'function') {
+          raw.addEventListener('statechange', () => {
+            this.setReady(raw.state === 'running');
+          });
+        }
+      } catch {
+        // Ignore in headless/test environments
+      }
+    }
+  }
+
+  private setReady(val: boolean) {
+    if (this.ready === val) return;
+    this.ready = val;
+    this.readyListeners.forEach((cb) => cb(val));
+  }
+
+  isReady(): boolean {
+    return this.ready && Tone.getContext().state === 'running';
+  }
+
+  subscribeReady(cb: (ready: boolean) => void): () => void {
+    this.readyListeners.add(cb);
+    cb(this.isReady());
+    return () => {
+      this.readyListeners.delete(cb);
+    };
+  }
+
+  subscribeLoopStop(cb: () => void): () => void {
+    this.stopListeners.add(cb);
+    return () => {
+      this.stopListeners.delete(cb);
+    };
+  }
+
+  async unlock(): Promise<boolean> {
+    try {
+      this.ensureInstruments();
+      await Tone.start();
+      const running = Tone.getContext().state === 'running';
+      this.setReady(running);
+      return running;
+    } catch {
+      return false;
+    }
+  }
+
+  playPiano(midi: number | number[], duration = 0.55, velocity = 0.78): void {
+    void this.unlock().then((ok) => {
+      if (!ok || !this.piano) return;
+      const list = Array.isArray(midi) ? midi : [midi];
+      const names = list.map((m) => midiToNoteName(m));
+      try {
+        this.piano.triggerAttackRelease(names, duration, Tone.now(), velocity);
+      } catch {
+        // Ignore overlapping voice contention safely
+      }
+    });
+  }
+
+  playBass(midi: number, duration = 0.5, velocity = 0.88): void {
+    void this.unlock().then((ok) => {
+      if (!ok || !this.bass) return;
+      try {
+        this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now(), velocity);
+      } catch {
+        // Ignore rapid mono re-trigger overlap safely
+      }
+    });
+  }
+
+  playSequence(
+    notes: Array<{ midi: number | number[]; delayMs: number; duration?: number; instrument?: 'piano' | 'bass' }>,
+    onStep?: (index: number) => void
+  ): void {
+    this.clearSequenceTimers();
+    const mySeqGen = ++this.seqGen;
+    void this.unlock().then((ok) => {
+      if (!ok || mySeqGen !== this.seqGen) return;
+      notes.forEach((item, idx) => {
+        const timer = window.setTimeout(() => {
+          if (mySeqGen !== this.seqGen) return;
+          if (item.instrument === 'bass' && typeof item.midi === 'number') {
+            this.playBass(item.midi, item.duration ?? 0.45);
+          } else {
+            this.playPiano(item.midi, item.duration ?? 0.5);
+          }
+          onStep?.(idx);
+        }, item.delayMs);
+        this.sequenceTimers.push(timer);
+      });
+    });
+  }
+
+  private clearSequenceTimers() {
+    this.seqGen += 1;
+    this.sequenceTimers.forEach((id) => window.clearTimeout(id));
+    this.sequenceTimers = [];
+  }
+
+  async startLoop(opts: LoopOptions): Promise<void> {
+    this.stopLoop();
+    const myLoopGen = ++this.loopGen;
+    const ok = await this.unlock();
+    if (!ok || myLoopGen !== this.loopGen) return;
+
+    this.loopBars = compileProgressionEvents(opts.bars, opts.keyId, opts.style);
+    this.loopBpm = opts.bpm;
+    this.loopRate = opts.rate ?? 1;
+    this.loopStems = opts.stems ?? { piano: true, bass: true, drums: true };
+    this.loopRepeat = opts.loop ?? true;
+    this.loopStep = 0;
+    this.loopOnBarChange = opts.onBarChange;
+    this.loopOnComplete = opts.onComplete;
+
+    const transport = Tone.getTransport();
+    transport.stop();
+    transport.cancel();
+    transport.bpm.value = Math.max(40, Math.round(this.loopBpm * this.loopRate));
+
+    this.loopEventId = transport.scheduleRepeat((time) => {
+      const pos = computeLoopBarStep(this.loopStep, this.loopBars.length, this.loopRepeat);
+      if (!pos) {
+        Tone.getDraw().schedule(() => {
+          this.stopLoop();
+          this.loopOnComplete?.();
+        }, time);
+        return;
+      }
+
+      const { barIndex, stepInBar } = pos;
+      const beat = stepInBar * 0.25;
+      const bar = this.loopBars[barIndex];
+      if (!bar) return;
+      const secPerBeat = 60 / transport.bpm.value;
+
+      if (stepInBar === 0 && this.loopOnBarChange) {
+        Tone.getDraw().schedule(() => {
+          this.loopOnBarChange?.(barIndex, bar.chord, bar.chord.pianoMidis, bar.chord.bassMidi);
+        }, time);
+      }
+
+      if (this.loopStems.piano && this.piano) {
+        for (const ev of bar.pianoEvents) {
+          if (Math.abs(ev.beat - beat) < 0.01) {
+            const names = ev.midis.map((m) => midiToNoteName(m));
+            this.piano.triggerAttackRelease(names, Math.max(0.08, ev.durationBeats * secPerBeat), time, ev.velocity);
+          }
+        }
+      }
+
+      if (this.loopStems.bass && this.bass) {
+        for (const ev of bar.bassEvents) {
+          if (Math.abs(ev.beat - beat) < 0.01) {
+            this.bass.triggerAttackRelease(
+              midiToNoteName(ev.midi),
+              Math.max(0.08, ev.durationBeats * secPerBeat),
+              time,
+              ev.velocity
+            );
+          }
+        }
+      }
+
+      if (this.loopStems.drums) {
+        for (const ev of bar.drumEvents) {
+          if (Math.abs(ev.beat - beat) < 0.01) {
+            if (ev.piece === 'kick' && this.kick) {
+              this.kick.triggerAttackRelease('C1', '8n', time, ev.velocity);
+            } else if (ev.piece === 'snare' && this.snare) {
+              this.snare.triggerAttackRelease('16n', time, ev.velocity);
+            } else if (ev.piece === 'hat' && this.hat) {
+              this.hat.triggerAttackRelease('32n', time, ev.velocity);
+            }
+          }
+        }
+      }
+
+      this.loopStep += 1;
+    }, '16n');
+
+    transport.start();
+  }
+
+  updateLoopOptions(opts: Partial<{ bpm: number; rate: number; stems: StemState; bars: string[]; keyId: KeyId; style: GrooveStyle }>): void {
+    if (opts.bpm !== undefined) this.loopBpm = opts.bpm;
+    if (opts.rate !== undefined) this.loopRate = opts.rate;
+    if (opts.stems !== undefined) this.loopStems = opts.stems;
+    if (opts.bars && opts.keyId && opts.style) {
+      const prevLen = this.loopBars.length;
+      this.loopBars = compileProgressionEvents(opts.bars, opts.keyId, opts.style);
+      if (this.loopBars.length > 0 && this.loopBars.length !== prevLen) {
+        this.loopStep = this.loopStep % (this.loopBars.length * 16);
+      }
+    }
+    try {
+      Tone.getTransport().bpm.value = Math.max(40, Math.round(this.loopBpm * this.loopRate));
+    } catch {
+      // Ignore if transport not initialized yet
+    }
+  }
+
+  stopLoop(): void {
+    this.loopGen += 1;
+    this.clearSequenceTimers();
+    try {
+      const transport = Tone.getTransport();
+      if (this.loopEventId !== null) {
+        transport.clear(this.loopEventId);
+        this.loopEventId = null;
+      }
+      transport.stop();
+      transport.cancel();
+    } catch {
+      // Safe no-op in non-audio/test environments
+    }
+    this.stopListeners.forEach((cb) => cb());
+  }
+}
+
+export const audioEngine = new OtoGakuAudioEngine();

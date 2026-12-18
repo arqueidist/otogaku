@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --studio-bg: #F5F6FA;
+  --studio-surface: #FFFFFF;
+  --studio-border: #E3E7F0;
+  --studio-ink: #141923;
+  --studio-muted: #5A6475;
+  --accent-idol: #E63973;
+  --accent-bass: #2563EB;
+  --accent-piano: #D98A16;
+  --accent-emerald: #10B981;
+  --fretboard-wood: #2C1D1B;
+  --fretboard-inlay: #E9DEC9;
+}
+
+@layer base {
+  html, body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'Noto Sans JP', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.instrument-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

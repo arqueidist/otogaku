@@ -1,0 +1,160 @@
+import React, { useState } from 'react';
+import { Check, Copy, Download, Settings, Upload, X } from 'lucide-react';
+import { useAppStore } from '../store/AppContext';
+import { NoteLabelMode } from '../theory';
+
+export interface SettingsModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const LABEL_MODES: Array<{ id: NoteLabelMode; label: string; desc: string }> = [
+  { id: 'cde', label: '音名 C D E', desc: '和弦标记通用' },
+  { id: 'doremi', label: '固定唱名 Do Re Mi', desc: 'C=Do，对齐五线谱' },
+  { id: 'degree', label: '首调级数 1 2 3', desc: '按当前调主音=1' },
+  { id: 'off', label: '隐藏标注', desc: '盲弹进阶训练' },
+];
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
+  const { progress, updateSettings, exportCode, importCode } = useAppStore();
+  const [copied, setCopied] = useState(false);
+  const [backupInput, setBackupInput] = useState('');
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  if (!open) return null;
+
+  const handleCopy = async () => {
+    const code = exportCode();
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setBackupInput(code);
+      setImportMsg({ ok: true, text: '已生成存档码到下方文本框，请全选复制保存。' });
+    }
+  };
+
+  const handleImport = () => {
+    const res = importCode(backupInput);
+    if (res.ok) {
+      setImportMsg({ ok: true, text: '存档导入成功！进度与笔记已恢复。' });
+      setBackupInput('');
+    } else {
+      setImportMsg({ ok: false, text: res.error });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#141923]/45 p-0 sm:items-center sm:p-4">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-[#141923]" />
+            <h2 className="text-base font-bold text-[#141923]">排练室设置与存档</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-1.5 text-[#5A6475] hover:bg-[#F5F6FA]"
+            aria-label="关闭设置"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Label mode */}
+        <div className="mb-5">
+          <p className="mb-2 text-xs font-bold text-[#5A6475]">乐器键位文字显示</p>
+          <div className="grid grid-cols-2 gap-2">
+            {LABEL_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => updateSettings({ noteLabelMode: m.id })}
+                className={`rounded-xl border p-2.5 text-left transition ${
+                  progress.settings.noteLabelMode === m.id
+                    ? 'border-[#E63973] bg-[#FDF2F6]'
+                    : 'border-[#E3E7F0] bg-white hover:bg-[#F5F6FA]'
+                }`}
+              >
+                <div className="text-xs font-bold text-[#141923]">{m.label}</div>
+                <div className="mt-0.5 text-[11px] text-[#5A6475]">{m.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Toggles */}
+        <div className="mb-5 space-y-2.5">
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
+            <div>
+              <div className="text-xs font-bold text-[#141923]">闯关自由探索解锁</div>
+              <div className="text-[11px] text-[#5A6475]">开启后可直接体验全部 5 章 20 关，不强制按顺序</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={progress.settings.freeUnlock}
+              onChange={(e) => updateSettings({ freeUnlock: e.target.checked })}
+              className="h-4 w-4 accent-[#E63973]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
+            <div>
+              <div className="text-xs font-bold text-[#141923]">贝斯指板翻转（低头看琴视角）</div>
+              <div className="text-[11px] text-[#5A6475]">默认标准 TAB（G弦在上）；开启后最粗 E 弦在上</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={progress.settings.bassFlipView}
+              onChange={(e) => updateSettings({ bassFlipView: e.target.checked })}
+              className="h-4 w-4 accent-[#2563EB]"
+            />
+          </label>
+        </div>
+
+        {/* Backup / Restore */}
+        <div className="rounded-2xl border border-[#E3E7F0] bg-[#F5F6FA] p-3.5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-bold text-[#141923]">跨设备存档码（本地免登录）</span>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#141923] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#2A3346]"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? '已复制' : '复制存档码'}
+            </button>
+          </div>
+          <textarea
+            rows={2}
+            value={backupInput}
+            onChange={(e) => setBackupInput(e.target.value)}
+            placeholder="把旧设备复制的 OTOGAKU1:... 存档码粘在这里导入"
+            className="w-full rounded-xl border border-[#E3E7F0] bg-white p-2 text-xs text-[#141923] focus:border-[#E63973] focus:outline-none"
+          />
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[#5A6475]">
+              <Download className="mr-1 inline h-3 w-3" />
+              换手机前复制一份防丢
+            </span>
+            <button
+              type="button"
+              onClick={handleImport}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E3E7F0] bg-white px-3 py-1 text-xs font-semibold text-[#141923] hover:bg-[#FDE4EE] hover:text-[#E63973]"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              导入恢复
+            </button>
+          </div>
+          {importMsg && (
+            <p className={`mt-2 text-xs font-medium ${importMsg.ok ? 'text-[#059669]' : 'text-[#DC2626]'}`}>
+              {importMsg.text}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
