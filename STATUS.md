@@ -2,9 +2,9 @@
 
 - **最后更新**：2026-12-18 10:35 +08:00（Antigravity）
 - **项目路径**：`C:\Users\wangx\.gemini\antigravity\scratch\otogaku`（独立 Git 仓库 `arqueidist/otogaku`，`main` 分支，GitHub Pages 自动部署）
-- **当前阶段**：已上线 `arqueidist/otogaku`（GitHub Pages），并完成 **静音通勤学习模式 + 3 个纯视觉静音街机玩法** 升级。
+- **当前阶段**：已上线 `arqueidist/otogaku`（GitHub Pages），已推送 **静音通勤学习模式 + 3 个纯视觉静音街机玩法 + 网页端强制清缓存刷新（Network-First SW）**。
 
-## 已交付核心功能（10 套单测全绿，`tsc --noEmit` 与 `npm run build` 0 错误）
+## 已交付核心功能（11 套单测 43/43 全绿，`tsc --noEmit` 与 `npm run build` 0 错误）
 - **纯乐理核心引擎**（`src/theory/`）：音高/MIDI/VexFlow 按调号与借用和弦升降号拼写（含 `Gb` 大调 `Cb`）、固定唱名 vs 首调级数、12 大调+关系小调、日系和弦/分数和弦/借用 `IVm`/`bVI`/`bVII`、4 弦贝斯指板同音异品等价映射、5 种日系伴奏编译。
 - **离线音频与持久化**（`src/audio/`、`src/store/`）：Tone.js 温暖钢琴/电贝斯/鼓分轨引擎（支持 0.75x 慢速、独奏贝斯、动态切 8/4 小节、外部停止同步）、本地音频原生 `preservesPitch` 变速 + 220Hz 贝斯透视滤波 + 高精度 rAF A-B 循环 + Tap Tempo、嵌套字段容错的 `localStorage` 与 `OTOGAKU1:` 存档码导入导出。
 - **4 大核心页签 + 全局乐理图鉴**：

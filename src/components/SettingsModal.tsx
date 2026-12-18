@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, Settings, Upload, X } from 'lucide-react';
+import { Check, Copy, Download, RefreshCw, Settings, Upload, X } from 'lucide-react';
 import { useAppStore } from '../store/AppContext';
 import { NoteLabelMode } from '../theory';
+import { forceRefreshAppCache } from '../utils/cacheRefresh';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -20,6 +21,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const [copied, setCopied] = useState(false);
   const [backupInput, setBackupInput] = useState('');
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!open) return null;
 
@@ -43,6 +45,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     } else {
       setImportMsg({ ok: false, text: res.error });
     }
+  };
+
+  const handleForceRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    await forceRefreshAppCache();
   };
 
   return (
@@ -166,6 +174,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               {importMsg.text}
             </p>
           )}
+        </div>
+
+        {/* Force clear PWA cache & reload without touching localStorage */}
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#E3E7F0] bg-white p-3.5">
+          <div>
+            <div className="text-xs font-bold text-[#141923]">更新版本 / 强制清缓存刷新</div>
+            <div className="mt-0.5 text-[11px] text-[#5A6475]">
+              清理 PWA 离线旧缓存并重拉最新版，不会清除你的学习进度
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => void handleForceRefresh()}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#FDF2F6] px-3 py-2 text-xs font-bold text-[#E63973] ring-1 ring-[#F9C6D8] hover:bg-[#FCE7F3] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? '刷新中...' : '强制刷新'}
+          </button>
         </div>
       </div>
     </div>

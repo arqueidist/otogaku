@@ -1,11 +1,11 @@
-const CACHE_NAME = 'otogaku-static-v2';
+const CACHE_NAME = 'otogaku-static-v3';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
 async function precacheShellAndAssets() {
   const cache = await caches.open(CACHE_NAME);
   await cache.addAll(PRECACHE_URLS);
   try {
-    const res = await fetch('./index.html');
+    const res = await fetch('./index.html', { cache: 'no-store' });
     if (res.ok) {
       const html = await res.text();
       const matches = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)).map(
@@ -37,6 +37,26 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
 
+  // Network-First for HTML navigations so online refreshes always pick up new deployments immediately
+  if (req.mode === 'navigate' || req.destination === 'document') {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match('./index.html'));
+          return cached || new Response('Offline', { status: 503, statusText: 'Offline' });
+        })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static hashed assets
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)
@@ -49,10 +69,6 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           if (cached) return cached;
-          if (req.mode === 'navigate') {
-            const fallback = await caches.match('./index.html');
-            if (fallback) return fallback;
-          }
           return new Response('Offline', { status: 503, statusText: 'Offline' });
         });
       return cached || fetchPromise;
