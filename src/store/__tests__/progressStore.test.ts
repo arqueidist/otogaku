@@ -17,7 +17,7 @@ describe('progressStore', () => {
 
     const broken = loadProgress({ getItem: () => '{bad json!!!' });
     expect(broken.version).toBe(1);
-    expect(broken.settings.noteLabelMode).toBe('cde');
+    expect(broken.settings.noteLabelMode).toBe('both');
   });
 
   it('tracks daily streaks accurately across same day, next day, and gaps', () => {

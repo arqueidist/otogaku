@@ -32,6 +32,7 @@ export interface ProgressState {
   streakDays: number;
   lastActiveDate: string | null;
   completedLessons: Record<string, LessonResult>;
+  readCourseIds: string[];
   unlockedCodexIds: string[];
   arcadeHighScores: Record<string, number>;
   staffStats: Record<string, StaffStat>;
@@ -48,12 +49,13 @@ export function createDefaultProgress(): ProgressState {
     streakDays: 0,
     lastActiveDate: null,
     completedLessons: {},
+    readCourseIds: [],
     unlockedCodexIds: ['pitch-octave', 'piano-landmarks'],
     arcadeHighScores: {},
     staffStats: {},
     transcriberNotes: {},
     settings: {
-      noteLabelMode: 'cde',
+      noteLabelMode: 'both',
       freeUnlock: false,
       bassFlipView: false,
       silentMode: false,
@@ -61,7 +63,7 @@ export function createDefaultProgress(): ProgressState {
   };
 }
 
-const VALID_LABEL_MODES: ReadonlySet<string> = new Set(['cde', 'doremi', 'degree', 'off']);
+const VALID_LABEL_MODES: ReadonlySet<string> = new Set(['both', 'cde', 'doremi', 'degree', 'off']);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -89,6 +91,14 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
       }
     }
   }
+
+  const readCourseIds = Array.from(
+    new Set(
+      Array.isArray(raw.readCourseIds)
+        ? raw.readCourseIds.filter((id): id is string => typeof id === 'string')
+        : []
+    )
+  );
 
   const unlockedCodexIds = Array.from(
     new Set([
@@ -173,6 +183,7 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
         ? raw.lastActiveDate
         : null,
     completedLessons,
+    readCourseIds,
     unlockedCodexIds,
     arcadeHighScores,
     staffStats,

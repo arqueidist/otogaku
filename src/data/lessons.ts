@@ -1,4 +1,5 @@
 import { ChapterDef, LessonDef } from './lessonTypes';
+import { LESSONS_CH0, LESSONS_CH6 } from './lessonsCh0AndCh6';
 import { LESSONS_CH1_TO_3 } from './lessonsCh1to3';
 import { LESSONS_CH4_TO_5 } from './lessonsCh4to5';
 
@@ -6,9 +7,15 @@ export * from './lessonTypes';
 
 export const CHAPTERS: readonly ChapterDef[] = [
   {
+    id: 0,
+    title: '第 0 章 · 绝对零基础启蒙',
+    subtitle: '从 C=Do 音名密码、黑键半音全音、4/4 拍到钢琴与贝斯乐队分工',
+    accent: 'emerald',
+  },
+  {
     id: 1,
     title: '第 1 章 · 找到歌里的“家”',
-    subtitle: '零基础认琴键、4弦贝斯空弦与听出主音定调',
+    subtitle: '认琴键路标、4弦贝斯空弦与听出主音定调',
     accent: 'idol',
   },
   {
@@ -35,9 +42,24 @@ export const CHAPTERS: readonly ChapterDef[] = [
     subtitle: '四步 SOP、旋律钩子抓取、终副歌升调与 8 小节终极 Boss',
     accent: 'emerald',
   },
+  {
+    id: 6,
+    title: '第 6 章 · 进阶实战与编配工坊',
+    subtitle: '贝斯半音趋近加花、钢琴就近转位、调号 3 秒速读与 F 调大师拆解',
+    accent: 'bass',
+  },
 ] as const;
 
-export const LESSONS: readonly LessonDef[] = [...LESSONS_CH1_TO_3, ...LESSONS_CH4_TO_5];
+const ORDERED_CH1_TO_5: LessonDef[] = [...LESSONS_CH1_TO_3, ...LESSONS_CH4_TO_5].map((l, idx) => ({
+  ...l,
+  order: idx + 5,
+}));
+
+export const LESSONS: readonly LessonDef[] = [
+  ...LESSONS_CH0,
+  ...ORDERED_CH1_TO_5,
+  ...LESSONS_CH6,
+];
 
 export function getLessonById(id: string): LessonDef | undefined {
   return LESSONS.find((l) => l.id === id);

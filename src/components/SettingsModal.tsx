@@ -10,7 +10,8 @@ export interface SettingsModalProps {
 }
 
 const LABEL_MODES: Array<{ id: NoteLabelMode; label: string; desc: string }> = [
-  { id: 'cde', label: '音名 C D E', desc: '和弦标记通用' },
+  { id: 'both', label: '双标 C/Do（新手推荐）', desc: '同时看懂字母与唱名' },
+  { id: 'cde', label: '纯音名 C D E', desc: '和弦标记通用' },
   { id: 'doremi', label: '固定唱名 Do Re Mi', desc: 'C=Do，对齐五线谱' },
   { id: 'degree', label: '首调级数 1 2 3', desc: '按当前调主音=1' },
   { id: 'off', label: '隐藏标注', desc: '盲弹进阶训练' },

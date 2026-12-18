@@ -68,7 +68,7 @@ describe('Final Review Critical & Important regression suite', () => {
     expect(loaded.staffStats['treble:t1']).toBeUndefined();
     expect(loaded.staffStats['bass:t1']?.correct).toBe(4);
     expect(loaded.transcriberNotes.bad).toBeUndefined();
-    expect(loaded.settings.noteLabelMode).toBe('cde');
+    expect(loaded.settings.noteLabelMode).toBe('both');
     expect(loaded.settings.bassFlipView).toBe(true);
 
     const setSpy = vi.spyOn(Storage.prototype, 'setItem');

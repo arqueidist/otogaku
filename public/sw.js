@@ -1,4 +1,4 @@
-const CACHE_NAME = 'otogaku-static-v3';
+const CACHE_NAME = 'otogaku-static-v4';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
 async function precacheShellAndAssets() {

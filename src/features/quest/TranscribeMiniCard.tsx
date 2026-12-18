@@ -3,6 +3,7 @@ import { CheckCircle2, Delete, HelpCircle, Play, RotateCcw } from 'lucide-react'
 import { TranscribeMiniCardDef } from '../../data/lessonTypes';
 import {
   formatNoteLabel,
+  getDegreeFriendlyZh,
   getMajorScaleMidis,
   isSamePitchClass,
   NoteLabelMode,
@@ -242,17 +243,21 @@ export const TranscribeMiniCard: React.FC<TranscribeMiniCardProps> = ({
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {(card.choices ?? ['I', 'IV', 'V', 'vi']).map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              disabled={solved}
-              onClick={() => handleSelectBarChoice(choice)}
-              className="min-w-[54px] flex-1 rounded-xl border border-[#CBD3E1] bg-white px-3 py-2.5 text-sm font-extrabold text-[#141923] shadow-2xs transition hover:border-[#E63973] hover:bg-[#FDF2F6] active:scale-95 disabled:opacity-50"
-            >
-              {choice}
-            </button>
-          ))}
+          {(card.choices ?? ['I', 'IV', 'V', 'vi']).map((choice) => {
+            const zh = getDegreeFriendlyZh(choice);
+            return (
+              <button
+                key={choice}
+                type="button"
+                disabled={solved}
+                onClick={() => handleSelectBarChoice(choice)}
+                className="flex min-w-[60px] flex-1 flex-col items-center rounded-xl border border-[#CBD3E1] bg-white px-3 py-2 text-sm font-extrabold text-[#141923] shadow-2xs transition hover:border-[#E63973] hover:bg-[#FDF2F6] active:scale-95 disabled:opacity-50"
+              >
+                <span>{choice}</span>
+                {zh && <span className="text-[10px] font-medium text-[#64748B]">{zh}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 

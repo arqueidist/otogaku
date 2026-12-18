@@ -15,6 +15,7 @@ import {
 interface AppContextValue {
   progress: ProgressState;
   completeLesson: (lessonId: string, stars: 1 | 2 | 3, score: number, codexIds: string[]) => void;
+  markCourseRead: (courseId: string) => void;
   unlockCodex: (codexIds: string[]) => void;
   recordArcadeScore: (modeKey: string, score: number, xpGain: number) => void;
   recordStaffAttempt: (bucketKey: string, isCorrect: boolean, sprintScore?: number) => void;
@@ -62,6 +63,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     []
   );
+
+  const markCourseRead = useCallback((courseId: string) => {
+    setProgress((prev) => {
+      const already = prev.readCourseIds.includes(courseId);
+      const withActivity = recordActivity(prev, getTodayIso(), already ? 5 : 35);
+      return {
+        ...withActivity,
+        readCourseIds: already ? withActivity.readCourseIds : [...withActivity.readCourseIds, courseId],
+      };
+    });
+  }, []);
 
   const unlockCodex = useCallback((codexIds: string[]) => {
     setProgress((prev) => ({
@@ -136,6 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => ({
       progress,
       completeLesson,
+      markCourseRead,
       unlockCodex,
       recordArcadeScore,
       recordStaffAttempt,
@@ -147,6 +160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [
       progress,
       completeLesson,
+      markCourseRead,
       unlockCodex,
       recordArcadeScore,
       recordStaffAttempt,

@@ -4,6 +4,7 @@ import { AppShell, MainTab } from './components/AppShell';
 import { CodexDrawer } from './components/CodexDrawer';
 import { QuestMap } from './features/quest/QuestMap';
 import { LessonRunner } from './features/quest/LessonRunner';
+import { CourseHub } from './features/learn/CourseHub';
 import { ArcadeHub } from './features/arcade/ArcadeHub';
 import { StaffTrainer } from './features/staff/StaffTrainer';
 import { StudioView } from './features/studio/StudioView';
@@ -47,6 +48,16 @@ export const App: React.FC = () => {
               onQuickJump={(tab) => handleTabChange(tab)}
             />
           ))}
+
+        {activeTab === 'learn' && (
+          <CourseHub
+            onJumpLesson={(lessonId) => {
+              audioEngine.stopLoop();
+              setActiveTab('quest');
+              setActiveLessonId(lessonId);
+            }}
+          />
+        )}
 
         {activeTab === 'arcade' && <ArcadeHub onOpenCodex={(id) => openCodex(id)} />}
 

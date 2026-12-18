@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookMarked,
   BookOpen,
   Compass,
   Flame,
@@ -15,7 +16,7 @@ import { getRankTitle } from '../store/progressStore';
 import { audioEngine } from '../audio/engine';
 import { SettingsModal } from './SettingsModal';
 
-export type MainTab = 'quest' | 'arcade' | 'staff' | 'studio';
+export type MainTab = 'quest' | 'learn' | 'arcade' | 'staff' | 'studio';
 
 export interface AppShellProps {
   activeTab: MainTab;
@@ -25,8 +26,9 @@ export interface AppShellProps {
 }
 
 const NAV_ITEMS: Array<{ id: MainTab; label: string; sub: string; icon: React.FC<{ className?: string }> }> = [
-  { id: 'quest', label: '闯关', sub: '日系扒谱主线', icon: Compass },
-  { id: 'arcade', label: '练耳', sub: '街机挑战', icon: Gamepad2 },
+  { id: 'quest', label: '闯关', sub: '28关实战主线', icon: Compass },
+  { id: 'learn', label: '课堂', sub: '图文乐理精讲', icon: BookMarked },
+  { id: 'arcade', label: '练耳', sub: '听音与静音街机', icon: Gamepad2 },
   { id: 'staff', label: '五线谱', sub: '双谱表识谱', icon: Music },
   { id: 'studio', label: '工坊', sub: '实验台与扒谱', icon: Sliders },
 ];
@@ -247,7 +249,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#E3E7F0] bg-white/95 backdrop-blur-md md:hidden"
           aria-label="底部导航"
         >
-          <div className="grid grid-cols-4 px-2 pt-1.5">
+          <div className="grid grid-cols-5 px-1 pt-1.5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -256,16 +258,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onTabChange(item.id)}
-                  className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[11px] font-bold transition ${
+                  className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
                     active ? 'text-[#E63973]' : 'text-[#5A6475]'
                   }`}
                 >
                   <span
-                    className={`mb-0.5 flex h-7 w-12 items-center justify-center rounded-full transition ${
+                    className={`mb-0.5 flex h-7 w-10 items-center justify-center rounded-full transition ${
                       active ? 'bg-[#FDF2F6]' : ''
                     }`}
                   >
-                    <Icon className="h-4.5 w-4.5" />
+                    <Icon className="h-4 w-4" />
                   </span>
                   {item.label}
                 </button>

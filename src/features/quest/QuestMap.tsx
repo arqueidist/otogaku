@@ -5,10 +5,10 @@ import { useAppStore } from '../../store/AppContext';
 
 export interface QuestMapProps {
   onSelectLesson: (lessonId: string) => void;
-  onQuickJump?: (tab: 'arcade' | 'staff') => void;
+  onQuickJump?: (tab: 'learn' | 'arcade' | 'staff') => void;
 }
 
-const SILENT_OK_LESSONS = new Set(['1-1', '1-2', '2-2']);
+const SILENT_OK_LESSONS = new Set(['0-1', '0-2', '0-3', '1-1', '1-2', '2-2', '6-2', '6-3']);
 
 export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson, onQuickJump }) => {
   const { progress, updateSettings } = useAppStore();
@@ -83,13 +83,20 @@ export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson, onQuickJump 
               <strong>静音模式已开</strong>：主线多为听音扒谱，建议先刷「静音街机 3 玩法」或「五线谱 2 分钟冲刺」！
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onQuickJump('learn')}
+              className="rounded-xl bg-[#E63973] px-3 py-1.5 font-bold text-white"
+            >
+              看图文课堂
+            </button>
             <button
               type="button"
               onClick={() => onQuickJump('arcade')}
               className="rounded-xl bg-[#1E293B] px-3 py-1.5 font-bold text-white"
             >
-              去静音街机
+              静音街机
             </button>
             <button
               type="button"

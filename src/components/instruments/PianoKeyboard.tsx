@@ -219,19 +219,34 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                   <span className="mb-1 h-1.5 w-1.5 rounded-full bg-[#2563EB]/60" aria-hidden="true" />
                 )}
                 {label && (
-                  <span
-                    className={`text-[11px] font-semibold leading-none ${
-                      isPressed
-                        ? 'text-[#E63973]'
-                        : isMiddleC
+                  label.includes('/') ? (
+                    <span className="flex flex-col items-center leading-tight">
+                      <span
+                        className={`text-[11px] font-extrabold ${
+                          isPressed || isMiddleC ? 'text-[#E63973]' : 'text-[#141923]'
+                        }`}
+                      >
+                        {label.split('/')[0]}
+                      </span>
+                      <span className="text-[9px] font-semibold text-[#64748B]">
+                        {label.split('/')[1]}
+                      </span>
+                    </span>
+                  ) : (
+                    <span
+                      className={`text-[11px] font-semibold leading-none ${
+                        isPressed
                           ? 'text-[#E63973]'
-                          : 'text-[#4B5565]'
-                    }`}
-                  >
-                    {label}
-                  </span>
+                          : isMiddleC
+                            ? 'text-[#E63973]'
+                            : 'text-[#4B5565]'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  )
                 )}
-                {isMiddleC && (
+                {isMiddleC && labelMode !== 'both' && (
                   <span className="mt-0.5 text-[9px] font-medium text-[#E63973]/80">C4</span>
                 )}
               </button>

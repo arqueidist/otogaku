@@ -171,7 +171,7 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                     className="relative z-10 flex h-full w-12 shrink-0 items-center justify-center border-r-4 border-[#E9DEC9] bg-[#221614]/85"
                   >
                     <span
-                      className={`flex h-7 w-8 items-center justify-center rounded-md text-xs font-bold transition ${
+                      className={`flex h-8 w-10 flex-col items-center justify-center rounded-md text-[11px] font-bold leading-none transition ${
                         isPressed
                           ? 'scale-95 bg-[#E63973] text-white shadow'
                           : isTarget
@@ -183,7 +183,14 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                                 : 'bg-[#3D2B27] text-[#F3EAE0]'
                       }`}
                     >
-                      {label}
+                      {label.includes('/') ? (
+                        <>
+                          <span>{label.split('/')[0]}</span>
+                          <span className="mt-0.5 text-[8px] font-medium opacity-80">{label.split('/')[1]}</span>
+                        </>
+                      ) : (
+                        label
+                      )}
                     </span>
                   </button>
                 );
@@ -213,7 +220,7 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                   >
                     {(isPressed || isTarget || isChord || isScale || isActivePc) && (
                       <span
-                        className={`flex h-7 min-w-[28px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold shadow transition ${
+                        className={`flex h-8 min-w-[30px] flex-col items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-none shadow transition ${
                           isPressed
                             ? 'scale-105 bg-[#E63973] text-white'
                             : isTarget
@@ -225,12 +232,26 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                                   : 'bg-[#2563EB]/85 text-white'
                         }`}
                       >
-                        {label || '●'}
+                        {label.includes('/') ? (
+                          <>
+                            <span>{label.split('/')[0]}</span>
+                            <span className="mt-0.5 text-[8px] font-medium opacity-90">{label.split('/')[1]}</span>
+                          </>
+                        ) : (
+                          label || '●'
+                        )}
                       </span>
                     )}
                     {!isPressed && !isTarget && !isChord && !isScale && !isActivePc && label && (
-                      <span className="rounded bg-[#1F1412]/70 px-1 text-[10px] font-medium text-[#D6C7B5]/70">
-                        {label}
+                      <span className="flex flex-col items-center rounded bg-[#1F1412]/75 px-1 py-0.5 text-[9px] font-medium leading-tight text-[#D6C7B5]/80">
+                        {label.includes('/') ? (
+                          <>
+                            <span>{label.split('/')[0]}</span>
+                            <span className="text-[7px] opacity-75">{label.split('/')[1]}</span>
+                          </>
+                        ) : (
+                          label
+                        )}
                       </span>
                     )}
                   </button>

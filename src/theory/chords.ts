@@ -149,6 +149,29 @@ export function parseDegreeChord(degreeToken: string, keyId: KeyId = 'C'): Resol
   };
 }
 
+export const DEGREE_FRIENDLY_ZH: Record<string, string> = {
+  I: '1级·家',
+  ii: '2级小',
+  iii: '3级小',
+  IV: '4级大',
+  V: '5级推',
+  vi: '6级小',
+  IVm: '小4泪腺',
+  III7: '副属3',
+  IVmaj7: '大七4',
+  vi7: '小七6',
+  I7: '属七1',
+  bVI: '降6燃',
+  bVII: '降7燃',
+  'V/VII': '5/7下行',
+  'I/III': '1/3下行',
+  'iii/V': '3/5下行',
+};
+
+export function getDegreeFriendlyZh(token: string): string {
+  return DEGREE_FRIENDLY_ZH[token] ?? '';
+}
+
 export const CHORD_QUALITY_LABELS: Record<ChordQuality, { zh: string; vibe: string }> = {
   maj: { zh: '大三和弦', vibe: '阳光明亮、元气开阔' },
   min: { zh: '小三和弦', vibe: '忧郁细腻、青春伤感' },

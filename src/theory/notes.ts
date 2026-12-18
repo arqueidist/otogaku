@@ -12,7 +12,7 @@ export type KeyId =
   | 'Db'
   | 'Gb';
 
-export type NoteLabelMode = 'cde' | 'doremi' | 'degree' | 'off';
+export type NoteLabelMode = 'both' | 'cde' | 'doremi' | 'degree' | 'off';
 
 export interface KeyInfo {
   id: KeyId;
@@ -142,6 +142,13 @@ export function formatNoteLabel(midi: number, mode: NoteLabelMode, keyId: KeyId 
   if (mode === 'off') return '';
   const info = getKeyInfo(keyId);
   const pc = normalizePc(midi);
+  if (mode === 'both') {
+    const letter = pitchClassName(pc, info.preferFlats);
+    if (letter.includes('#') || letter.includes('b')) {
+      return letter;
+    }
+    return `${letter}/${FIXED_DO_SHARP[pc]}`;
+  }
   if (mode === 'cde') {
     return pitchClassName(pc, info.preferFlats);
   }
