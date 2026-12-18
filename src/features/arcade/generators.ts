@@ -2,16 +2,26 @@ import {
   buildChord,
   CHORD_QUALITY_LABELS,
   ChordQuality,
+  findBassPositions,
   getKeyInfo,
   getMajorScaleMidis,
   GrooveStyle,
   isSamePitchClass,
   KeyId,
+  normalizePc,
   parseDegreeChord,
+  pitchClassName,
 } from '../../theory';
 import { AhaExplain } from '../../data/lessonTypes';
 
-export type ArcadeModeId = 'bass-root' | 'progression' | 'chord-color' | 'interval-motif';
+export type ArcadeModeId =
+  | 'bass-root'
+  | 'progression'
+  | 'chord-color'
+  | 'interval-motif'
+  | 'fret-key-flash'
+  | 'degree-translator'
+  | 'chord-builder';
 export type Difficulty = 'easy' | 'normal' | 'jpop-hell';
 
 export interface ArcadeOption {
@@ -25,6 +35,7 @@ export interface ArcadeQuestion {
   mode: ArcadeModeId;
   difficulty: Difficulty;
   keyId: KeyId;
+  silentFriendly?: boolean;
   prompt: string;
   correctId: string;
   correctLabel: string;
@@ -36,6 +47,14 @@ export interface ArcadeQuestion {
   tonicMidis?: number[];
   chordMidis?: number[];
   motifMidis?: number[];
+  /** For fret-key-flash */
+  targetInstrument?: 'piano' | 'bass';
+  targetNoteMidi?: number;
+  /** For chord-builder */
+  builderTargetMidis?: number[];
+  builderChordSymbol?: string;
+  builderNoteCount?: number;
+  builderShowLabels?: boolean;
   aha: AhaExplain;
 }
 
@@ -45,6 +64,7 @@ export interface ArcadeModeMeta {
   subtitle: string;
   badge: string;
   accent: string;
+  silentFriendly: boolean;
 }
 
 export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
@@ -54,6 +74,7 @@ export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
     subtitle: '在日系鼓组与钢琴下，用贝斯指板精准抓出目标根音（支持独奏贝斯提示）',
     badge: 'Bass Hunter',
     accent: 'bg-[#EFF4FF] text-[#2563EB]',
+    silentFriendly: false,
   },
   {
     id: 'progression',
@@ -61,6 +82,7 @@ export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
     subtitle: '随机调性先给主和弦定调，盲听王道、小室、卡农、丸之内、坂道 IVm 与热血终止',
     badge: 'Progression',
     accent: 'bg-[#FDF2F6] text-[#E63973]',
+    silentFriendly: false,
   },
   {
     id: 'chord-color',
@@ -68,6 +90,7 @@ export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
     subtitle: '秒辨大三 / 小三 / 属七 / Sus4 / 大七 / 小七的色彩气质',
     badge: 'Chord Color',
     accent: 'bg-[#FFFBEB] text-[#B45309]',
+    silentFriendly: false,
   },
   {
     id: 'interval-motif',
@@ -75,6 +98,31 @@ export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
     subtitle: '听完主音参考和日系旋律短动机，直接在钢琴键盘上弹出来复现',
     badge: 'Melody Catch',
     accent: 'bg-[#ECFDF5] text-[#059669]',
+    silentFriendly: false,
+  },
+  {
+    id: 'fret-key-flash',
+    title: '指板 & 琴键秒定位',
+    subtitle: '零音频纯脑力反应：给出音名或调内级数，在空白贝斯指板与钢琴键上秒点出来',
+    badge: '静音可刷',
+    accent: 'bg-[#F1F5F9] text-[#334155]',
+    silentFriendly: true,
+  },
+  {
+    id: 'degree-translator',
+    title: '日系级数 ↔ 和弦速算',
+    subtitle: '秒算各调的王道 4536、小室 6451、坂道 IVm 与副属 III7 具体是哪几个和弦',
+    badge: '静音可刷',
+    accent: 'bg-[#F1F5F9] text-[#334155]',
+    silentFriendly: true,
+  },
+  {
+    id: 'chord-builder',
+    title: '和弦拼图（Chord Builder）',
+    subtitle: '看到 Fm / E7 / Fmaj7 等日系和弦名，在静音钢琴键盘上点亮拼出全部组成音',
+    badge: '静音可刷',
+    accent: 'bg-[#F1F5F9] text-[#334155]',
+    silentFriendly: true,
   },
 ];
 
@@ -173,6 +221,61 @@ const PROGRESSION_POOL: Array<{
     minDiff: 'jpop-hell',
   },
 ];
+
+const DEGREE_TOKENS_TRANSLATE: Array<{
+  token: string;
+  name: string;
+  codexId: string;
+  tip: string;
+  minDiff: Difficulty;
+}> = [
+  { token: 'IV', name: '王道起手大四级 (IV)', codexId: 'degree-thinking', tip: '145 是大三和弦，4 级从主音往上数 5 个半音。', minDiff: 'easy' },
+  { token: 'V', name: '推力属和弦 (V)', codexId: 'degree-thinking', tip: '5 级在主音上方纯五度（7 个半音），在贝斯上就是主音“右二上一”。', minDiff: 'easy' },
+  { token: 'vi', name: '关系小调六级 (vi)', codexId: 'degree-thinking', tip: '6 级永远在主音往下 3 个半音（小三度），如 C 调是 Am、G 调是 Em。', minDiff: 'easy' },
+  { token: 'iii', name: '温柔小三级 (iii)', codexId: 'royal-road-4536', tip: '3 级在主音上方大三度（4 个半音），天生是小三和弦。', minDiff: 'easy' },
+  { token: 'IVm', name: '坂道泪腺小四级 (IVm)', codexId: 'sakamichi-ivm', tip: '找到大四级 IV，直接把性质改成小三和弦（加 m）就是催泪小四级！', minDiff: 'easy' },
+  { token: 'III7', name: '副属和弦 (III7 → vi)', codexId: 'secondary-dominant', tip: '把原本的小三级 iii 升级成大属七和弦 III7，狠狠拉向 vi。', minDiff: 'normal' },
+  { token: 'IVmaj7', name: '丸之内起手大七 (IVmaj7)', codexId: 'marunouchi-groove', tip: '在 4 级大三和弦顶上再叠一个大七度，瞬间都会高级感。', minDiff: 'normal' },
+  { token: 'bVI', name: '热血借用降六级 (bVI)', codexId: 'mario-cadence', tip: '把自然 6 级降半音并变成大三和弦，如 C 调的 Ab、G 调的 Eb。', minDiff: 'jpop-hell' },
+  { token: 'bVII', name: '热血借用降七级 (bVII)', codexId: 'mario-cadence', tip: '在主音下方一个全音的大三和弦，如 C 调的 Bb、D 调的 C。', minDiff: 'jpop-hell' },
+];
+
+const CHORD_BUILDER_POOL: Record<
+  Difficulty,
+  Array<{ rootPc: number; quality: ChordQuality; preferFlats: boolean; vibe: string; codexId: string }>
+> = {
+  easy: [
+    { rootPc: 0, quality: 'maj', preferFlats: false, vibe: '最阳光的基础主和弦', codexId: 'major-minor-triads' },
+    { rootPc: 5, quality: 'maj', preferFlats: false, vibe: 'C 调王道起手 4 级', codexId: 'royal-road-4536' },
+    { rootPc: 7, quality: 'maj', preferFlats: false, vibe: 'C 调蓄力 5 级', codexId: 'degree-thinking' },
+    { rootPc: 9, quality: 'min', preferFlats: false, vibe: 'C 调最常用 6 级小和弦', codexId: 'major-minor-triads' },
+    { rootPc: 2, quality: 'min', preferFlats: false, vibe: 'C 调温柔 2 级', codexId: 'degree-thinking' },
+    { rootPc: 4, quality: 'min', preferFlats: false, vibe: 'C 调王道第 3 拍', codexId: 'royal-road-4536' },
+    { rootPc: 5, quality: 'min', preferFlats: true, vibe: 'C 调坂道泪腺小四级 IVm', codexId: 'sakamichi-ivm' },
+  ],
+  normal: [
+    { rootPc: 2, quality: 'maj', preferFlats: false, vibe: '带 F# 黑键的明亮大三和弦', codexId: 'major-minor-triads' },
+    { rootPc: 4, quality: 'maj', preferFlats: false, vibe: '带 G# 黑键的大三和弦', codexId: 'major-minor-triads' },
+    { rootPc: 9, quality: 'maj', preferFlats: false, vibe: '带 C# 黑键的大三和弦', codexId: 'major-minor-triads' },
+    { rootPc: 11, quality: 'min', preferFlats: false, vibe: 'G 调 3 级 / D 调 6 级', codexId: 'degree-thinking' },
+    { rootPc: 7, quality: 'min', preferFlats: true, vibe: 'D 调坂道泪腺小四级 IVm', codexId: 'sakamichi-ivm' },
+    { rootPc: 4, quality: 'dom7', preferFlats: false, vibe: 'C 调副属和弦 III7 → Am', codexId: 'secondary-dominant' },
+    { rootPc: 7, quality: 'dom7', preferFlats: false, vibe: '强烈想解决回 C 的属七', codexId: 'degree-thinking' },
+    { rootPc: 0, quality: 'sus4', preferFlats: false, vibe: 'J-Pop 副歌悬空蓄力挂四', codexId: 'major-minor-triads' },
+  ],
+  'jpop-hell': [
+    { rootPc: 5, quality: 'maj7', preferFlats: false, vibe: 'C 调丸之内起手大七和弦', codexId: 'marunouchi-groove' },
+    { rootPc: 0, quality: 'maj7', preferFlats: false, vibe: '治愈都市感主大七和弦', codexId: 'marunouchi-groove' },
+    { rootPc: 9, quality: 'min7', preferFlats: false, vibe: '丸之内核心小七和弦', codexId: 'marunouchi-groove' },
+    { rootPc: 2, quality: 'min7', preferFlats: false, vibe: 'City Pop 2-5-1 起手小七', codexId: 'marunouchi-groove' },
+    { rootPc: 0, quality: 'dom7', preferFlats: true, vibe: '丸之内第 4 拍强推 I7', codexId: 'marunouchi-groove' },
+    { rootPc: 8, quality: 'maj', preferFlats: true, vibe: 'C 调热血终止 bVI', codexId: 'mario-cadence' },
+    { rootPc: 10, quality: 'maj', preferFlats: true, vibe: 'C 调热血终止 bVII', codexId: 'mario-cadence' },
+    { rootPc: 3, quality: 'maj', preferFlats: true, vibe: '日偶高频 Eb 大三和弦', codexId: 'major-minor-triads' },
+  ],
+};
+
+const BASS_STRING_NAMES = ['E 弦', 'A 弦', 'D 弦', 'G 弦'] as const;
 
 function pick<T>(arr: readonly T[], idx: number): T {
   return arr[((idx % arr.length) + arr.length) % arr.length];
@@ -300,7 +403,7 @@ export function generateArcadeRound(
           codexId: q === 'maj7' || q === 'min7' ? 'marunouchi-groove' : 'major-minor-triads',
         },
       });
-    } else {
+    } else if (mode === 'interval-motif') {
       // interval-motif
       const scale = getMajorScaleMidis(keyId, 4);
       const len = difficulty === 'easy' ? 2 : 3;
@@ -337,6 +440,198 @@ export function generateArcadeRound(
           codexId: 'core-intervals',
         },
       });
+    } else if (mode === 'fret-key-flash') {
+      const targetInstrument: 'piano' | 'bass' = i % 2 === 0 ? 'bass' : 'piano';
+      const scale = getMajorScaleMidis(keyId, 4);
+      const degIdx = Math.floor(Math.random() * 7);
+      const deg = degIdx + 1;
+      const rawMidi = scale[degIdx];
+      const noteName = pitchClassName(rawMidi, keyInfo.preferFlats);
+      const targetNoteMidi =
+        targetInstrument === 'bass'
+          ? 28 + ((normalizePc(rawMidi) - 4 + 12) % 12)
+          : normalizeMidisToOctave([rawMidi], 4)[0];
+
+      const bassPos = findBassPositions(targetNoteMidi, 5)[0];
+      const posHint =
+        targetInstrument === 'bass' && bassPos
+          ? `贝斯 ${BASS_STRING_NAMES[bassPos.stringIndex]} ${bassPos.fret} 品`
+          : `钢琴上的 ${noteName} 键`;
+
+      const prompt =
+        difficulty === 'easy'
+          ? `【${targetInstrument === 'bass' ? '4弦贝斯' : '钢琴'}秒定位】请迅速点出「${noteName}」音（${keyInfo.shortLabel} 的 ${deg} 级）`
+          : `【${targetInstrument === 'bass' ? '4弦贝斯' : '钢琴'}盲算】在「${keyInfo.label}」中，第 ${deg} 级音在哪里？`;
+
+      questions.push({
+        id: `flash-${i}-${Date.now()}`,
+        mode,
+        difficulty,
+        keyId,
+        silentFriendly: true,
+        prompt,
+        correctId: noteName,
+        correctLabel: `${noteName}（${keyInfo.shortLabel} 第 ${deg} 级 · ${posHint}）`,
+        targetInstrument,
+        targetNoteMidi,
+        aha: {
+          summary: `${keyInfo.shortLabel} 的第 ${deg} 级音是 ${noteName}，最顺手的位置在 ${posHint}。`,
+          jpopTip:
+            targetInstrument === 'bass'
+              ? '贝斯记品位别死背：先锁住 E 弦 0/1/3/5 品（E-F-G-A）和 A 弦 0/2/3/5 品（A-B-C-D）！'
+              : '钢琴记键位永远先瞄“2黑键左是 C，3黑键左是 F”，往左右一挪就到！',
+          codexId: targetInstrument === 'bass' ? 'bass-open-strings' : 'piano-landmarks',
+        },
+      });
+    } else if (mode === 'degree-translator') {
+      const subKind =
+        difficulty === 'easy' ? (i % 2 === 0 ? 'single' : 'reverse-prog') : (['single', 'prog-to-chords', 'reverse-prog'] as const)[i % 3];
+
+      if (subKind === 'single') {
+        const pool = DEGREE_TOKENS_TRANSLATE.filter((d) =>
+          difficulty === 'easy'
+            ? d.minDiff === 'easy'
+            : difficulty === 'normal'
+              ? d.minDiff !== 'jpop-hell'
+              : true
+        );
+        const item = pick(shuffled(pool), i);
+        const resolved = parseDegreeChord(item.token, keyId);
+        const distractorTokens = shuffled(['I', 'ii', 'iii', 'IV', 'V', 'vi', 'IVm', 'III7', 'bVI', 'bVII']).filter(
+          (t) => parseDegreeChord(t, keyId).symbol !== resolved.symbol
+        );
+        const optionSymbols = new Map<string, ArcadeOption>();
+        optionSymbols.set(resolved.symbol, { id: resolved.symbol, label: resolved.symbol });
+        for (const dt of distractorTokens) {
+          if (optionSymbols.size >= 4) break;
+          const sym = parseDegreeChord(dt, keyId).symbol;
+          if (!optionSymbols.has(sym)) {
+            optionSymbols.set(sym, { id: sym, label: sym });
+          }
+        }
+        const options = shuffled(Array.from(optionSymbols.values()));
+
+        questions.push({
+          id: `deg-${i}-${Date.now()}`,
+          mode,
+          difficulty,
+          keyId,
+          silentFriendly: true,
+          prompt: `【级数速算】在「${keyInfo.label}」中，${item.name} 对应哪个具体和弦？`,
+          correctId: resolved.symbol,
+          correctLabel: `${resolved.symbol}（${keyId} 调 ${item.token}）`,
+          options,
+          aha: {
+            summary: `${keyInfo.shortLabel} 的 ${item.token} 就是 ${resolved.symbol}！`,
+            jpopTip: item.tip,
+            codexId: item.codexId,
+          },
+        });
+      } else if (subKind === 'prog-to-chords') {
+        const allowed = PROGRESSION_POOL.filter((p) =>
+          difficulty === 'normal' ? p.minDiff !== 'jpop-hell' : true
+        );
+        const chosen = pick(shuffled(allowed), i);
+        const correctSeq = chosen.bars.map((b) => parseDegreeChord(b, keyId).symbol).join(' - ');
+        const optionMap = new Map<string, ArcadeOption>();
+        optionMap.set(correctSeq, { id: correctSeq, label: correctSeq });
+
+        for (const other of shuffled(allowed)) {
+          if (optionMap.size >= 4) break;
+          const seq = other.bars.map((b) => parseDegreeChord(b, keyId).symbol).join(' - ');
+          if (!optionMap.has(seq)) optionMap.set(seq, { id: seq, label: seq });
+        }
+        // Fallback distractor shifted by another key if needed
+        for (const altKey of shuffled(KEYS_BY_DIFF.normal)) {
+          if (optionMap.size >= 4) break;
+          const seq = chosen.bars.map((b) => parseDegreeChord(b, altKey).symbol).join(' - ');
+          if (!optionMap.has(seq)) optionMap.set(seq, { id: seq, label: seq });
+        }
+
+        questions.push({
+          id: `degp-${i}-${Date.now()}`,
+          mode,
+          difficulty,
+          keyId,
+          silentFriendly: true,
+          prompt: `【套路翻译】把「${keyInfo.shortLabel}」的 ${chosen.label} 翻译成实际和弦谱：`,
+          correctId: correctSeq,
+          correctLabel: `${correctSeq}（${chosen.bars.join('-')}）`,
+          options: shuffled(Array.from(optionMap.values())),
+          aha: {
+            summary: `${keyInfo.shortLabel} 下，${chosen.bars.join(' - ')} 对应 ${correctSeq}。`,
+            jpopTip: chosen.tip,
+            codexId: chosen.codexId,
+          },
+        });
+      } else {
+        // reverse-prog: chord symbols -> progression name
+        const allowed = PROGRESSION_POOL.filter((p) => {
+          if (difficulty === 'easy') return p.minDiff === 'easy';
+          if (difficulty === 'normal') return p.minDiff !== 'jpop-hell';
+          return true;
+        });
+        const chosen = pick(shuffled(allowed), i);
+        const chordSeq = chosen.bars.map((b) => parseDegreeChord(b, keyId).symbol).join(' - ');
+        const options = shuffled(allowed)
+          .slice(0, 4)
+          .map((p) => ({ id: p.id, label: p.label, sub: p.sub }));
+        if (!options.some((o) => o.id === chosen.id)) {
+          options[0] = { id: chosen.id, label: chosen.label, sub: chosen.sub };
+        }
+
+        questions.push({
+          id: `degr-${i}-${Date.now()}`,
+          mode,
+          difficulty,
+          keyId,
+          silentFriendly: true,
+          prompt: `【看谱识套路】在「${keyInfo.shortLabel}」的谱子上看到「${chordSeq}」，这是哪种日系进行？`,
+          correctId: chosen.id,
+          correctLabel: `${chosen.label}（${chordSeq}）`,
+          options: shuffled(options),
+          aha: {
+            summary: `一眼认出 ${chosen.label}！在 ${keyInfo.shortLabel} 里 ${chordSeq} 正好就是 ${chosen.bars.join(' - ')}。`,
+            jpopTip: chosen.tip,
+            codexId: chosen.codexId,
+          },
+        });
+      }
+    } else {
+      // chord-builder
+      const pool = CHORD_BUILDER_POOL[difficulty];
+      const spec = pick(shuffled(pool), i);
+      const built = buildChord(spec.rootPc, spec.quality, 4, 0, undefined, spec.preferFlats);
+      const targetInOctave = normalizeMidisToOctave(built.pianoMidis, 4);
+      const noteNames = built.pianoMidis.map((m) => pitchClassName(m, spec.preferFlats)).join(' - ');
+      const qualMeta = CHORD_QUALITY_LABELS[spec.quality];
+
+      questions.push({
+        id: `build-${i}-${Date.now()}`,
+        mode,
+        difficulty,
+        keyId: spec.preferFlats ? 'F' : 'C',
+        silentFriendly: true,
+        prompt: `【和弦拼图】请在钢琴键盘上点亮拼出「${built.symbol}」（${qualMeta.zh} · 共 ${built.pianoMidis.length} 个音）`,
+        correctId: built.symbol,
+        correctLabel: `${built.symbol}（${noteNames}）`,
+        builderTargetMidis: targetInOctave,
+        builderChordSymbol: built.symbol,
+        builderNoteCount: built.pianoMidis.length,
+        builderShowLabels: difficulty !== 'jpop-hell',
+        aha: {
+          summary: `${built.symbol}（${qualMeta.zh}）的组成音是 ${noteNames} —— ${spec.vibe}。`,
+          jpopTip:
+            spec.quality === 'min'
+              ? '小三和弦口诀：从根音起“+3 半音 +4 半音”（比大三和弦把中间音降半音）。'
+              : spec.quality === 'maj'
+                ? '大三和弦口诀：从根音起“+4 半音 +3 半音”。'
+                : spec.quality === 'sus4'
+                  ? 'Sus4 口诀：把大三和弦中间的三音往上挪 1 个半音（+5 半音 +2 半音）！'
+                  : '七和弦就是在三和弦上面再叠一颗七度音（大七=根音下方1半音，属七/小七=根音下方2半音）。',
+          codexId: spec.codexId,
+        },
+      });
     }
   }
 
@@ -357,6 +652,20 @@ export function normalizeMidisToOctave(midis: number[], startOctave = 4): number
 export function gradeArcadeAnswer(q: ArcadeQuestion, userAnswer: unknown): boolean {
   if (q.mode === 'bass-root' && typeof userAnswer === 'number' && q.targetBassMidi !== undefined) {
     return isSamePitchClass(userAnswer, q.targetBassMidi);
+  }
+  if (q.mode === 'fret-key-flash' && typeof userAnswer === 'number' && q.targetNoteMidi !== undefined) {
+    return isSamePitchClass(userAnswer, q.targetNoteMidi);
+  }
+  if (q.mode === 'chord-builder' && Array.isArray(userAnswer) && q.builderTargetMidis) {
+    const targetPcs = new Set(q.builderTargetMidis.map(normalizePc));
+    const userPcs = new Set(
+      userAnswer.filter((v): v is number => typeof v === 'number').map(normalizePc)
+    );
+    if (userPcs.size !== targetPcs.size) return false;
+    for (const pc of targetPcs) {
+      if (!userPcs.has(pc)) return false;
+    }
+    return true;
   }
   if (q.mode === 'interval-motif' && Array.isArray(userAnswer) && q.motifMidis) {
     if (userAnswer.length !== q.motifMidis.length) return false;

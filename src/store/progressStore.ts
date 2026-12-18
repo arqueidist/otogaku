@@ -23,6 +23,7 @@ export interface UserSettings {
   noteLabelMode: NoteLabelMode;
   freeUnlock: boolean;
   bassFlipView: boolean;
+  silentMode: boolean;
 }
 
 export interface ProgressState {
@@ -55,6 +56,7 @@ export function createDefaultProgress(): ProgressState {
       noteLabelMode: 'cde',
       freeUnlock: false,
       bassFlipView: false,
+      silentMode: false,
     },
   };
 }
@@ -155,6 +157,8 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
     freeUnlock: typeof rawSettings.freeUnlock === 'boolean' ? rawSettings.freeUnlock : def.settings.freeUnlock,
     bassFlipView:
       typeof rawSettings.bassFlipView === 'boolean' ? rawSettings.bassFlipView : def.settings.bassFlipView,
+    silentMode:
+      typeof rawSettings.silentMode === 'boolean' ? rawSettings.silentMode : def.settings.silentMode,
   };
 
   return {
@@ -263,9 +267,9 @@ export function importBackupCode(
   rawCode: string
 ): { ok: true; state: ProgressState } | { ok: false; error: string } {
   try {
-    const trimmed = rawCode.trim();
-    if (!trimmed) return { ok: false, error: '存档码不能为空' };
-    const payload = trimmed.startsWith('OTOGAKU1:') ? trimmed.slice('OTOGAKU1:'.length) : trimmed;
+    const cleaned = rawCode.replace(/\s+/g, '');
+    if (!cleaned) return { ok: false, error: '存档码不能为空' };
+    const payload = cleaned.startsWith('OTOGAKU1:') ? cleaned.slice('OTOGAKU1:'.length) : cleaned;
     const json = fromBase64Utf8(payload);
     const parsed: unknown = JSON.parse(json);
     if (!isValidProgressShape(parsed)) {

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { audioEngine } from '../audio/engine';
 import {
   exportBackupCode,
   getTodayIso,
@@ -28,6 +29,10 @@ const AppContext = createContext<AppContextValue | null>(null);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    audioEngine.setMuted(progress.settings.silentMode);
+  }, [progress.settings.silentMode]);
 
   useEffect(() => {
     if (isFirstMount.current) {

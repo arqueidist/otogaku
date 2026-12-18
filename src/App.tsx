@@ -42,7 +42,10 @@ export const App: React.FC = () => {
               onOpenCodex={(id) => openCodex(id)}
             />
           ) : (
-            <QuestMap onSelectLesson={(id) => setActiveLessonId(id)} />
+            <QuestMap
+              onSelectLesson={(id) => setActiveLessonId(id)}
+              onQuickJump={(tab) => handleTabChange(tab)}
+            />
           ))}
 
         {activeTab === 'arcade' && <ArcadeHub onOpenCodex={(id) => openCodex(id)} />}

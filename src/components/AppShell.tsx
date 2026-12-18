@@ -37,7 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenCodex,
   children,
 }) => {
-  const { progress } = useAppStore();
+  const { progress, updateSettings } = useAppStore();
   const [audioReady, setAudioReady] = useState(() => audioEngine.isReady());
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -46,6 +46,20 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, []);
 
   const rank = getRankTitle(progress.xp);
+  const isSilent = progress.settings.silentMode;
+
+  const handleToggleSilent = () => {
+    const nextSilent = !isSilent;
+    updateSettings({ silentMode: nextSilent });
+    if (!nextSilent) {
+      void audioEngine.unlock().then((ok) => {
+        if (ok) {
+          audioEngine.setMuted(false);
+          audioEngine.playPiano([60, 64, 67], 0.3, 0.45);
+        }
+      });
+    }
+  };
 
   const handleUnlockAudio = () => {
     void audioEngine.unlock().then((ok) => {
@@ -147,20 +161,50 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {!audioReady ? (
+              {isSilent ? (
                 <button
                   type="button"
-                  onClick={handleUnlockAudio}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F6] px-2.5 py-1 text-xs font-bold text-[#E63973] ring-1 ring-[#F9C6D8]"
+                  onClick={handleToggleSilent}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#1E293B] px-2.5 py-1 text-xs font-bold text-white shadow-2xs"
+                  title="当前为静音学习模式，点此恢复声音"
                 >
-                  <VolumeX className="h-3.5 w-3.5" />
-                  点我开声
+                  <VolumeX className="h-3.5 w-3.5 text-[#94A3B8]" />
+                  静音中
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#059669]">
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">已出声</span>
-                </span>
+                <>
+                  {!audioReady ? (
+                    <button
+                      type="button"
+                      onClick={handleUnlockAudio}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F6] px-2.5 py-1 text-xs font-bold text-[#E63973] ring-1 ring-[#F9C6D8]"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      点我开声
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleSilent}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#059669] hover:bg-[#D1FAE5]"
+                      title="点击切换为静音学习模式"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">有声</span>
+                    </button>
+                  )}
+                  {!audioReady && (
+                    <button
+                      type="button"
+                      onClick={handleToggleSilent}
+                      className="rounded-full border border-[#E3E7F0] bg-white p-1.5 text-[#5A6475] hover:bg-[#F5F6FA]"
+                      aria-label="切换静音模式"
+                      title="切为静音通勤模式"
+                    >
+                      <VolumeX className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </>
               )}
 
               <div

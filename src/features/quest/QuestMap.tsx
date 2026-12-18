@@ -1,15 +1,19 @@
 import React from 'react';
-import { CheckCircle2, Crown, Lock, Play, Sparkles, Star, Unlock } from 'lucide-react';
+import { CheckCircle2, Crown, Lock, Play, Sparkles, Star, Unlock, VolumeX } from 'lucide-react';
 import { CHAPTERS, LESSONS } from '../../data/lessons';
 import { useAppStore } from '../../store/AppContext';
 
 export interface QuestMapProps {
   onSelectLesson: (lessonId: string) => void;
+  onQuickJump?: (tab: 'arcade' | 'staff') => void;
 }
 
-export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson }) => {
+const SILENT_OK_LESSONS = new Set(['1-1', '1-2', '2-2']);
+
+export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson, onQuickJump }) => {
   const { progress, updateSettings } = useAppStore();
   const completedCount = Object.keys(progress.completedLessons).length;
+  const isSilent = progress.settings.silentMode;
 
   const nextLesson =
     LESSONS.find((l) => !progress.completedLessons[l.id]) ?? LESSONS[LESSONS.length - 1];
@@ -70,6 +74,33 @@ export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson }) => {
           </button>
         </div>
       </section>
+
+      {isSilent && onQuickJump && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-xs">
+          <div className="flex items-center gap-2 text-[#334155]">
+            <VolumeX className="h-4 w-4 shrink-0 text-[#475569]" />
+            <span>
+              <strong>静音模式已开</strong>：主线多为听音扒谱，建议先刷「静音街机 3 玩法」或「五线谱 2 分钟冲刺」！
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onQuickJump('arcade')}
+              className="rounded-xl bg-[#1E293B] px-3 py-1.5 font-bold text-white"
+            >
+              去静音街机
+            </button>
+            <button
+              type="button"
+              onClick={() => onQuickJump('staff')}
+              className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 font-bold text-[#141923]"
+            >
+              刷五线谱
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 5 Chapters Skill Tree */}
       <div className="space-y-5">
@@ -145,6 +176,11 @@ export const QuestMap: React.FC<QuestMapProps> = ({ onSelectLesson }) => {
                             <span className="truncate text-sm font-bold text-[#141923]">
                               {lesson.id} {lesson.title}
                             </span>
+                            {SILENT_OK_LESSONS.has(lesson.id) && (
+                              <span className="shrink-0 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-bold text-[#475569]">
+                                🔇 静音可刷
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 line-clamp-1 text-xs text-[#5A6475]">
                             {lesson.subtitle}

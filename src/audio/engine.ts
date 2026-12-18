@@ -49,6 +49,7 @@ export function computeLoopBarStep(
 class OtoGakuAudioEngine {
   private initialized = false;
   private ready = false;
+  private muted = false;
   private readyListeners = new Set<(ready: boolean) => void>();
   private stopListeners = new Set<() => void>();
   private stateChangeBound = false;
@@ -165,6 +166,17 @@ class OtoGakuAudioEngine {
     return this.ready && Tone.getContext().state === 'running';
   }
 
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (muted) {
+      this.stopLoop();
+    }
+  }
+
   subscribeReady(cb: (ready: boolean) => void): () => void {
     this.readyListeners.add(cb);
     cb(this.isReady());
@@ -193,8 +205,9 @@ class OtoGakuAudioEngine {
   }
 
   playPiano(midi: number | number[], duration = 0.55, velocity = 0.78): void {
+    if (this.muted) return;
     void this.unlock().then((ok) => {
-      if (!ok || !this.piano) return;
+      if (!ok || !this.piano || this.muted) return;
       const list = Array.isArray(midi) ? midi : [midi];
       const names = list.map((m) => midiToNoteName(m));
       try {
@@ -206,8 +219,9 @@ class OtoGakuAudioEngine {
   }
 
   playBass(midi: number, duration = 0.5, velocity = 0.88): void {
+    if (this.muted) return;
     void this.unlock().then((ok) => {
-      if (!ok || !this.bass) return;
+      if (!ok || !this.bass || this.muted) return;
       try {
         this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now(), velocity);
       } catch {
@@ -221,9 +235,10 @@ class OtoGakuAudioEngine {
     onStep?: (index: number) => void
   ): void {
     this.clearSequenceTimers();
+    if (this.muted) return;
     const mySeqGen = ++this.seqGen;
     void this.unlock().then((ok) => {
-      if (!ok || mySeqGen !== this.seqGen) return;
+      if (!ok || mySeqGen !== this.seqGen || this.muted) return;
       notes.forEach((item, idx) => {
         const timer = window.setTimeout(() => {
           if (mySeqGen !== this.seqGen) return;
@@ -247,9 +262,10 @@ class OtoGakuAudioEngine {
 
   async startLoop(opts: LoopOptions): Promise<void> {
     this.stopLoop();
+    if (this.muted) return;
     const myLoopGen = ++this.loopGen;
     const ok = await this.unlock();
-    if (!ok || myLoopGen !== this.loopGen) return;
+    if (!ok || myLoopGen !== this.loopGen || this.muted) return;
 
     this.loopBars = compileProgressionEvents(opts.bars, opts.keyId, opts.style);
     this.loopBpm = opts.bpm;

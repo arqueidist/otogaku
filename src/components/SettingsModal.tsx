@@ -89,6 +89,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
         <div className="mb-5 space-y-2.5">
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
             <div>
+              <div className="text-xs font-bold text-[#141923]">🔇 静音通勤学习模式</div>
+              <div className="text-[11px] text-[#5A6475]">彻底关闭全站发声，坐地铁/没带耳机也能安心刷题</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={progress.settings.silentMode}
+              onChange={(e) => updateSettings({ silentMode: e.target.checked })}
+              className="h-4 w-4 accent-[#1E293B]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
+            <div>
               <div className="text-xs font-bold text-[#141923]">闯关自由探索解锁</div>
               <div className="text-[11px] text-[#5A6475]">开启后可直接体验全部 5 章 20 关，不强制按顺序</div>
             </div>

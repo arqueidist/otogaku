@@ -51,6 +51,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
   const [answered, setAnswered] = useState<'correct' | 'wrong' | null>(null);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
   const [motifInput, setMotifInput] = useState<number[]>([]);
+  const [builderSelected, setBuilderSelected] = useState<number[]>([]);
   const [isPlayingLoop, setIsPlayingLoop] = useState(false);
   const [bassSolo, setBassSolo] = useState(false);
   const [wrongList, setWrongList] = useState<ArcadeQuestion[]>([]);
@@ -82,6 +83,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
     setAnswered(null);
     setPickedOption(null);
     setMotifInput([]);
+    setBuilderSelected([]);
     return () => {
       clearPreviewTimer();
       audioEngine.stopLoop();
@@ -183,6 +185,13 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
     }
   };
 
+  const handleBuilderToggleKey = (midi: number) => {
+    if (answered) return;
+    setBuilderSelected((prev) =>
+      prev.includes(midi) ? prev.filter((m) => m !== midi) : [...prev, midi]
+    );
+  };
+
   const handleNext = () => {
     if (idx + 1 < questions.length) {
       setIdx((i) => i + 1);
@@ -238,30 +247,32 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
                     <div className="font-bold text-[#141923]">答案：{wq.correctLabel}</div>
                     <div className="text-[#5A6475]">{wq.aha.summary}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      audioEngine.stopLoop();
-                      if (wq.bars && wq.style && wq.bpm) {
-                        void audioEngine.startLoop({
-                          bars: wq.bars,
-                          keyId: wq.keyId,
-                          style: wq.style,
-                          bpm: wq.bpm,
-                          loop: false,
-                        });
-                      } else if (wq.chordMidis) {
-                        audioEngine.playPiano(wq.chordMidis, 1);
-                      } else if (wq.motifMidis) {
-                        audioEngine.playSequence(
-                          wq.motifMidis.map((m, i) => ({ midi: m, delayMs: i * 380 }))
-                        );
-                      }
-                    }}
-                    className="shrink-0 rounded-lg bg-[#FDF2F6] px-2.5 py-1.5 font-bold text-[#E63973]"
-                  >
-                    重听
-                  </button>
+                  {!wq.silentFriendly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.stopLoop();
+                        if (wq.bars && wq.style && wq.bpm) {
+                          void audioEngine.startLoop({
+                            bars: wq.bars,
+                            keyId: wq.keyId,
+                            style: wq.style,
+                            bpm: wq.bpm,
+                            loop: false,
+                          });
+                        } else if (wq.chordMidis) {
+                          audioEngine.playPiano(wq.chordMidis, 1);
+                        } else if (wq.motifMidis) {
+                          audioEngine.playSequence(
+                            wq.motifMidis.map((m, i) => ({ midi: m, delayMs: i * 380 }))
+                          );
+                        }
+                      }}
+                      className="shrink-0 rounded-lg bg-[#FDF2F6] px-2.5 py-1.5 font-bold text-[#E63973]"
+                    >
+                      重听
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -324,33 +335,35 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
         </span>
         <p className="mt-2 text-sm font-bold text-[#141923]">{q.prompt}</p>
 
-        {/* Playback strip */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#F5F6FA] p-2.5">
-          <button
-            type="button"
-            onClick={togglePlay}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white ${
-              isPlayingLoop ? 'bg-[#141923]' : 'bg-[#E63973] hover:bg-[#D12862]'
-            }`}
-          >
-            {isPlayingLoop ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-            {isPlayingLoop ? '停止' : '播放题目音频'}
-          </button>
-
-          {q.mode === 'bass-root' && (
+        {/* Playback strip (only for audio-based modes) */}
+        {!q.silentFriendly && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#F5F6FA] p-2.5">
             <button
               type="button"
-              onClick={toggleBassSolo}
-              className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
-                bassSolo
-                  ? 'bg-[#2563EB] text-white'
-                  : 'border border-[#E3E7F0] bg-white text-[#2563EB]'
+              onClick={togglePlay}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white ${
+                isPlayingLoop ? 'bg-[#141923]' : 'bg-[#E63973] hover:bg-[#D12862]'
               }`}
             >
-              {bassSolo ? '已独奏贝斯' : '求助：独奏贝斯'}
+              {isPlayingLoop ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+              {isPlayingLoop ? '停止' : '播放题目音频'}
             </button>
-          )}
-        </div>
+
+            {q.mode === 'bass-root' && (
+              <button
+                type="button"
+                onClick={toggleBassSolo}
+                className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  bassSolo
+                    ? 'bg-[#2563EB] text-white'
+                    : 'border border-[#E3E7F0] bg-white text-[#2563EB]'
+                }`}
+              >
+                {bassSolo ? '已独奏贝斯' : '求助：独奏贝斯'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Mode-specific Answer Surface */}
         <div className="mt-4">
@@ -363,6 +376,78 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
               targetMidis={answered ? [q.targetBassMidi!] : []}
               onNoteDown={(midi) => commitAnswer(midi)}
             />
+          )}
+
+          {q.mode === 'fret-key-flash' && q.targetInstrument === 'bass' && (
+            <BassFretboard
+              keyId={q.keyId}
+              labelMode={answered ? 'cde' : 'off'}
+              flipStrings={progress.settings.bassFlipView}
+              onToggleFlip={() => updateSettings({ bassFlipView: !progress.settings.bassFlipView })}
+              targetMidis={answered && q.targetNoteMidi !== undefined ? [q.targetNoteMidi] : []}
+              onNoteDown={(midi) => commitAnswer(midi)}
+            />
+          )}
+
+          {q.mode === 'fret-key-flash' && q.targetInstrument === 'piano' && (
+            <PianoKeyboard
+              startOctave={4}
+              octaves={1}
+              allowOctaveShift={false}
+              keyId={q.keyId}
+              labelMode={answered ? 'cde' : 'off'}
+              targetMidis={answered && q.targetNoteMidi !== undefined ? [q.targetNoteMidi] : []}
+              onNoteDown={(midi) => commitAnswer(midi)}
+            />
+          )}
+
+          {q.mode === 'chord-builder' && q.builderTargetMidis && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F5F6FA] px-3 py-2 text-xs">
+                <div className="font-bold text-[#141923]">
+                  已点亮（{builderSelected.length} / {q.builderNoteCount}）：
+                  <span className="ml-1 text-[#E63973]">
+                    {builderSelected.length > 0
+                      ? builderSelected.map((m) => formatNoteLabel(m, 'cde', q.keyId)).join(' · ')
+                      : '点击下方琴键选中或取消'}
+                  </span>
+                </div>
+                {!answered && builderSelected.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setBuilderSelected([])}
+                    className="font-bold text-[#5A6475] hover:text-[#141923]"
+                  >
+                    清空重选
+                  </button>
+                )}
+              </div>
+
+              <PianoKeyboard
+                startOctave={4}
+                octaves={1}
+                allowOctaveShift={false}
+                keyId={q.keyId}
+                labelMode={answered || q.builderShowLabels ? 'cde' : 'off'}
+                activeMidis={builderSelected}
+                targetMidis={answered ? q.builderTargetMidis : []}
+                onNoteDown={handleBuilderToggleKey}
+              />
+
+              {!answered && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={builderSelected.length < (q.builderNoteCount ?? 3)}
+                    onClick={() => commitAnswer(builderSelected)}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-[#141923] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#2A3346] disabled:opacity-40"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
+                    验证和弦拼图
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {q.mode === 'interval-motif' && q.motifMidis && (
@@ -408,7 +493,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
             </div>
           )}
 
-          {(q.mode === 'progression' || q.mode === 'chord-color') && q.options && (
+          {(q.mode === 'progression' || q.mode === 'chord-color' || q.mode === 'degree-translator') && q.options && (
             <div className="grid gap-2.5 sm:grid-cols-2">
               {q.options.map((opt) => {
                 const isCorrectOpt = opt.id === q.correctId;
