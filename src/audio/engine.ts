@@ -31,6 +31,12 @@ export interface LoopOptions {
   onComplete?: () => void;
 }
 
+export function scaleChordVelocity(velocity: number, noteCount: number): number {
+  const safeCount = Math.max(1, noteCount);
+  const clamped = Math.min(1, Math.max(0.1, velocity));
+  return Number((clamped / Math.pow(safeCount, 0.45)).toFixed(3));
+}
+
 export function computeLoopBarStep(
   step: number,
   barCount: number,
@@ -77,46 +83,54 @@ class OtoGakuAudioEngine {
     if (this.initialized) return;
     this.initialized = true;
 
-    const masterLimiter = new Tone.Limiter(-2).toDestination();
-    const reverb = new Tone.Reverb({ decay: 1.6, wet: 0.16 }).connect(masterLimiter);
-    const pianoFilter = new Tone.Filter({ type: 'lowpass', frequency: 3400, Q: 0.6 }).connect(reverb);
+    const masterLimiter = new Tone.Limiter(-4).toDestination();
+    const masterComp = new Tone.Compressor({
+      threshold: -18,
+      ratio: 2.5,
+      attack: 0.012,
+      release: 0.18,
+    }).connect(masterLimiter);
+    const pianoHighpass = new Tone.Filter({ type: 'highpass', frequency: 85, Q: 0.5 }).connect(masterComp);
+    const pianoFilter = new Tone.Filter({ type: 'lowpass', frequency: 2600, Q: 0.5 }).connect(pianoHighpass);
 
-    // Warm acoustic/electric-piano blend (never harsh sine/square)
+    // Clean, warm 1-oscillator-per-voice electric/acoustic piano (mobile-speaker safe:
+    // avoids ConvolverNode Reverb underruns and 3x fatsine phase-peak clipping)
     this.piano = new Tone.PolySynth(Tone.Synth, {
       oscillator: {
-        type: 'fatsine',
-        count: 3,
-        spread: 12,
+        type: 'custom',
+        partials: [1, 0.3, 0.1, 0.03],
       },
       envelope: {
-        attack: 0.008,
-        decay: 0.75,
-        sustain: 0.24,
-        release: 0.95,
+        attack: 0.014,
+        decay: 0.65,
+        sustain: 0.2,
+        release: 0.55,
       },
-      volume: -6,
+      volume: -11,
     }).connect(pianoFilter);
+    this.piano.maxPolyphony = 10;
 
-    // Punchy J-Rock / Idol electric bass
-    const bassComp = new Tone.Compressor({ threshold: -16, ratio: 3.5 }).connect(masterLimiter);
+    // Punchy J-Rock / Idol electric bass (with sub-rumble protection for phone speakers)
+    const bassHighpass = new Tone.Filter({ type: 'highpass', frequency: 50, Q: 0.5 }).connect(masterComp);
+    const bassComp = new Tone.Compressor({ threshold: -18, ratio: 3.2 }).connect(bassHighpass);
     this.bass = new Tone.MonoSynth({
       oscillator: { type: 'sawtooth' },
-      filter: { type: 'lowpass', Q: 1.4, rolloff: -24 },
+      filter: { type: 'lowpass', Q: 1.2, rolloff: -24 },
       envelope: {
-        attack: 0.006,
+        attack: 0.008,
         decay: 0.35,
-        sustain: 0.52,
+        sustain: 0.5,
         release: 0.22,
       },
       filterEnvelope: {
-        attack: 0.004,
+        attack: 0.006,
         decay: 0.18,
         sustain: 0.22,
         release: 0.15,
         baseFrequency: 170,
-        octaves: 2.6,
+        octaves: 2.4,
       },
-      volume: -4,
+      volume: -8,
     }).connect(bassComp);
 
     this.kick = new Tone.MembraneSynth({
@@ -204,26 +218,27 @@ class OtoGakuAudioEngine {
     }
   }
 
-  playPiano(midi: number | number[], duration = 0.55, velocity = 0.78): void {
+  playPiano(midi: number | number[], duration = 0.55, velocity = 0.72): void {
     if (this.muted) return;
     void this.unlock().then((ok) => {
       if (!ok || !this.piano || this.muted) return;
       const list = Array.isArray(midi) ? midi : [midi];
       const names = list.map((m) => midiToNoteName(m));
+      const scaledVel = scaleChordVelocity(velocity, list.length);
       try {
-        this.piano.triggerAttackRelease(names, duration, Tone.now(), velocity);
+        this.piano.triggerAttackRelease(names, duration, Tone.now() + 0.015, scaledVel);
       } catch {
         // Ignore overlapping voice contention safely
       }
     });
   }
 
-  playBass(midi: number, duration = 0.5, velocity = 0.88): void {
+  playBass(midi: number, duration = 0.5, velocity = 0.82): void {
     if (this.muted) return;
     void this.unlock().then((ok) => {
       if (!ok || !this.bass || this.muted) return;
       try {
-        this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now(), velocity);
+        this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now() + 0.015, velocity);
       } catch {
         // Ignore rapid mono re-trigger overlap safely
       }
@@ -307,7 +322,8 @@ class OtoGakuAudioEngine {
         for (const ev of bar.pianoEvents) {
           if (Math.abs(ev.beat - beat) < 0.01) {
             const names = ev.midis.map((m) => midiToNoteName(m));
-            this.piano.triggerAttackRelease(names, Math.max(0.08, ev.durationBeats * secPerBeat), time, ev.velocity);
+            const scaledVel = scaleChordVelocity(ev.velocity, names.length);
+            this.piano.triggerAttackRelease(names, Math.max(0.08, ev.durationBeats * secPerBeat), time, scaledVel);
           }
         }
       }
