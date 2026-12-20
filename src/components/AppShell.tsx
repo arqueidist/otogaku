@@ -26,7 +26,7 @@ export interface AppShellProps {
 }
 
 const NAV_ITEMS: Array<{ id: MainTab; label: string; sub: string; icon: React.FC<{ className?: string }> }> = [
-  { id: 'quest', label: '闯关', sub: '28关实战主线', icon: Compass },
+  { id: 'quest', label: '闯关', sub: '32关实战主线', icon: Compass },
   { id: 'learn', label: '课堂', sub: '图文乐理精讲', icon: BookMarked },
   { id: 'arcade', label: '练耳', sub: '听音与静音街机', icon: Gamepad2 },
   { id: 'staff', label: '五线谱', sub: '双谱表识谱', icon: Music },

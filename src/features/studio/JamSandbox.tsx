@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Eye, EyeOff, Play, Square } from 'lucide-react';
-import { EDITABLE_CHORD_TOKENS, JAM_PRESETS, JamPreset } from './presets';
+import { functionBadge, EDITABLE_CHORD_TOKENS, JAM_PRESETS, JamPreset } from './presets';
 import {
+  exploreMode,
   getMajorScaleMidis,
   GROOVE_STYLE_META,
   GrooveStyle,
@@ -39,8 +40,10 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
   const [liveBassMidi, setLiveBassMidi] = useState<number | null>(null);
 
   const resolvedBars = useMemo(() => bars.map((b) => parseDegreeChord(b, keyId)), [bars, keyId]);
-  const currentChord = activeBarIdx >= 0 ? resolvedBars[activeBarIdx] : resolvedBars[0];
-  const scaleMidis = useMemo(() => getMajorScaleMidis(keyId, 4), [keyId]);
+  const currentChord = resolvedBars[activeBarIdx] ?? resolvedBars[0];
+  const scaleMidis = useMemo(() => preset.minor
+    ? exploreMode(keyId,'harmonic').notes.map(n=>n.midi)
+    : getMajorScaleMidis(keyId, 4), [keyId,preset.minor]);
 
   useEffect(() => {
     const unsubStop = audioEngine.subscribeLoopStop(() => {
@@ -54,6 +57,9 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
   }, []);
 
   const applyPreset = (p: JamPreset) => {
+    setActiveBarIdx(-1);
+    setLivePianoMidis([]);
+    setLiveBassMidi(null);
     setPreset(p);
     setBars([...p.bars]);
     setKeyId(p.defaultKey);
@@ -93,6 +99,8 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
   };
 
   const handleKeyChange = (nextKey: KeyId) => {
+    setLivePianoMidis([]);
+    setLiveBassMidi(null);
     setKeyId(nextKey);
     if (isPlaying) {
       audioEngine.updateLoopOptions({ bars, keyId: nextKey, style });
@@ -169,6 +177,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
           ))}
         </div>
 
+        <p className="mt-2 text-xs leading-5 text-slate-600">{preset.description}</p>
         {/* Transport + Key + BPM + Stems */}
         <div className="mt-3.5 flex flex-wrap items-center gap-2 rounded-2xl bg-[#F5F6FA] p-2.5">
           <button
@@ -190,7 +199,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
           >
             {MAJOR_KEYS.map((k) => (
               <option key={k.id} value={k.id}>
-                {k.label}
+                {preset.minor ? k.id+' 和声小调' : k.label}
               </option>
             ))}
           </select>
@@ -244,6 +253,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
         <div className="mt-3 grid grid-cols-4 gap-2">
           {resolvedBars.map((chord, idx) => {
             const active = activeBarIdx === idx;
+            const badge = functionBadge(chord.token,preset.minor);
             const editing = editingBarIdx === idx;
             return (
               <button
@@ -262,7 +272,8 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
                   {idx + 1} 小节
                 </span>
                 <span className="text-sm font-extrabold text-[#141923]">{chord.token}</span>
-                <span className="text-[11px] font-semibold text-[#D98A16]">{chord.symbol}</span>
+                <span className="text-[11px] font-semibold text-[#92400E]">{chord.symbol}</span>
+                <span className={`mt-1 rounded-md px-1 text-[10px] font-bold ${badge.style}`}>{badge.label}</span>
               </button>
             );
           })}

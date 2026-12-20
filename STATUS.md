@@ -1,20 +1,17 @@
-# OtoGaku（音学工坊）状态
+# OtoGaku（音学工坊）项目进度
+最后更新  2026-12-20 12:48 +08:00 · Antigravity 验收发布
 
-- **最后更新**：2026-12-18 11:02 +08:00（Antigravity）
-- **项目路径**：`C:\Users\wangx\.gemini\antigravity\scratch\otogaku`（独立 Git 仓库 `arqueidist/otogaku`，`main` 分支，GitHub Pages 自动部署）
-- **当前阶段**：已扩容至 **7 章 28 关闯关（含第 0 章零基础启蒙与第 6 章进阶实战）+ 10 篇图文交互乐理课堂 + 默认 `C/Do` 双标模式 + 静音通勤模式 + 强制清缓存刷新**。
+当前阶段
+- Wave 1–5 已全部通过 Antigravity 独立验收并推送至 `main`（GitHub Pages 自动部署）。未改存档结构或旧 ID，未增加外网运行时依赖。
+- 共 15 篇长课及课后巩固面板、6 大自由乐理实验室、35 条图鉴、10 个 Arcade 玩法、8 章 32 关、五线谱调号/音程专项、10 套 Studio 预设。
 
-## 已交付核心功能（12 套单测全绿，`tsc --noEmit` 与 `npm run build` 0 错误）
-- **纯乐理核心引擎**（`src/theory/`）：音高/MIDI/VexFlow 按调号与借用和弦升降号拼写（含 `Gb` 大调 `Cb`）、固定唱名 vs 首调级数、12 大调+关系小调、日系和弦/分数和弦/借用 `IVm`/`bVI`/`bVII`、4 弦贝斯指板同音异品等价映射、5 种日系伴奏编译。
-- **离线音频与持久化**（`src/audio/`、`src/store/`）：Tone.js 温暖钢琴/电贝斯/鼓分轨引擎（支持 0.75x 慢速、独奏贝斯、动态切 8/4 小节、外部停止同步）、本地音频原生 `preservesPitch` 变速 + 220Hz 贝斯透视滤波 + 高精度 rAF A-B 循环 + Tap Tempo、嵌套字段容错的 `localStorage` 与 `OTOGAKU1:` 存档码导入导出。
-- **4 大核心页签 + 全局乐理图鉴**：
-  1. **闯关（Quest · 7 章 28 关）**：含第 0 章零基础启蒙（`0-1`～`0-4`）、第 1–5 章日系扒谱主线、第 6 章贝斯加花/钢琴转位/调号速读与 F 调大师拆解，支持默认 `C/Do` 双标显示与答题防剧透。
-  2. **乐理课堂（Learn · 10 篇图文互动长课）**：从 C=Do 音名入门到独立扒谱 SOP，内嵌交互发声对照表、可视化 4/4 节拍器、12 调音阶台、和弦公式计算器、日系套路换调表与随堂实战小测。
-  2. **练耳 & 静音脑力区（Arcade · 7 玩法）**：4 个听音练耳 + 3 个静音纯视觉玩法（指板/琴键秒定位、日系级数↔和弦速算、和弦拼图）× 3 难度 + 全局一键静音开关与错题复盘。
-  3. **五线谱（Staff）**：高/低/大谱表 × 4 级阶梯 + 无压力练习 / 2 分钟冲刺 + 贝斯有效音域保护（记谱 `E2–G4`）+ 4 级块状和弦。
-  4. **工坊（Studio）**：自由实验台（6 套日系预设、可编辑 4/8 小节、12 调移调、钢琴/贝斯/鼓分轨、实时大谱表）+ 本地音频扒谱台（波形、A-B 循环、0.5x–1.0x 变速不变调、220Hz 贝斯透视、单曲草稿本）。
-  5. **全局 `📖 人话乐理图鉴`**：20 条收集式解锁词条，每条均支持一键试听。
+本次完成与关键路径
+- Wave 1：12 调/五度圈/音程引擎（`keyAnalysis.ts`、`intervals.ts`）+ 12 调构成拼调、五度圈、音程 3 大实验室（`TheoryLab.tsx`）。
+- Wave 2：乐理长课 10 → 15 课（`coursesPart3.ts`）+ 课后巩固闭环（`PracticePanel.tsx`）+ 人话图鉴 20 → 35 条（`codex.ts`）。
+- Wave 3：Arcade 7 → 10 玩法（`theoryRound.ts`，含 6 静音玩法）+ 闯关第 7 章 4 关（`lessonsCh7.ts`，8 章 32 关）。
+- Wave 4：和弦转位与小调/调式引擎及实验室（`harmony.ts`、`HarmonyLabs.tsx`）+ Studio 6 → 10 套预设与 T/S/D/借用色标。
+- Wave 5：五线谱调号速读/按调识谱/音程专项（`staffQuiz.ts`、`StaffTrainer.tsx`）+ 0–12 品指板全景实验室（`FretboardMap.tsx`）+ `vite.config.ts` 分包与 `public/sw.js` v5 原子预缓存。
+- 独立验收：`npm test` 19 文件 98/98 全绿、`npm run typecheck` 0 错误、`npm run build` 4.28s（最大 JS 445.39 kB，无大包告警）、`src/` 无乱码与外网 CDN。
 
-## 启动与后续
-- 本地开发：`npm run dev`；预览构建产物：`npm run preview`（产物在 `dist/`，含 `manifest.webmanifest` 与 `sw.js`，可直接部署至 GitHub Pages / Cloudflare Pages）。
-- 线上访问：在 GitHub 仓库 `Settings -> Pages -> Source` 选择 `GitHub Actions` 后自动发布至 `https://arqueidist.github.io/otogaku/`。
+下一步
+- 线上部署完成后可在手机真机抽查试听、窄屏谱面与断网离线回访。

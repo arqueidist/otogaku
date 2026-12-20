@@ -14,6 +14,8 @@ const DIFFS: Array<{ id: Difficulty; label: string; desc: string }> = [
   { id: 'jpop-hell', label: '日系硬核', desc: '7 调随机 · 含借用/七和弦' },
 ];
 
+const visualCount = ARCADE_MODES.filter(m => m.silentFriendly).length;
+
 type ArcadeFilter = 'all' | 'silent' | 'audio';
 
 export const ArcadeHub: React.FC<ArcadeHubProps> = ({ onOpenCodex }) => {
@@ -63,9 +65,9 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({ onOpenCodex }) => {
         {/* Audio vs Silent filter strip */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           {[
-            { id: 'all' as const, label: '全部玩法 (7)' },
-            { id: 'silent' as const, label: '🔇 静音通勤可刷 (3)' },
-            { id: 'audio' as const, label: '🎧 听音练耳 (4)' },
+            { id: 'all' as const, label: `全部玩法 (${ARCADE_MODES.length})` },
+            { id: 'silent' as const, label: `🔇 静音通勤可刷 (${visualCount})` },
+            { id: 'audio' as const, label: `🎧 听音练耳 (${ARCADE_MODES.length - visualCount})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -104,7 +106,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({ onOpenCodex }) => {
       {isSilent && filter === 'silent' && (
         <div className="flex items-center gap-2 rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155]">
           <VolumeX className="h-4 w-4 shrink-0 text-[#475569]" />
-          <span>当前为静音模式：这 3 个纯视觉玩法 + 底部「五线谱」和「图鉴」均全程零出声可刷！</span>
+          <span>当前为静音模式：这 {visualCount} 个玩法 + 底部「五线谱」和「图鉴」均全程零出声可刷！</span>
         </div>
       )}
 

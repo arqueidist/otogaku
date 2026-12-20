@@ -100,12 +100,13 @@ export function noteNameToMidi(name: string): number {
 
 export function midiToVexKey(
   midi: number,
-  keyId: KeyId = 'C',
+  keyId: KeyId | 'F#' = 'C',
   preferFlatsOverride?: boolean
 ): { key: string; accidental: '#' | 'b' | 'n' | null } {
-  const preferFlats = preferFlatsOverride ?? getKeyInfo(keyId).preferFlats;
+  const preferFlats = preferFlatsOverride ?? (keyId !== 'F#' && getKeyInfo(keyId).preferFlats);
   const pc = normalizePc(midi);
   const octave = Math.floor(midi / 12) - 1;
+  if (keyId === 'F#' && pc === 5) return { key: 'e#/' + octave, accidental: '#' };
   // In Gb major, scale degree 4 (pc 11) must be spelled as Cb in the next octave
   if (keyId === 'Gb' && pc === 11) {
     return {
@@ -142,6 +143,7 @@ export function formatNoteLabel(midi: number, mode: NoteLabelMode, keyId: KeyId 
   if (mode === 'off') return '';
   const info = getKeyInfo(keyId);
   const pc = normalizePc(midi);
+  if (keyId === 'Gb' && pc === 11 && (mode === 'both' || mode === 'cde')) return 'Cb';
   if (mode === 'both') {
     const letter = pitchClassName(pc, info.preferFlats);
     if (letter.includes('#') || letter.includes('b')) {

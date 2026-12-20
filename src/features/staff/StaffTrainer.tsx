@@ -41,7 +41,46 @@ const CLEF_TABS: Array<{ id: StaffClefMode; label: string; sub: string }> = [
   { id: 'grand', label: '大谱表', sub: '钢琴双行' },
 ];
 
-export const StaffTrainer: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
+import { generateDrill, DrillKind } from './staffQuiz';
+import '../learn/labs.css';
+
+const drills = ['四级阶梯', '调号速读与按调识谱', '五线谱音程辨识'];
+export const StaffTrainer: React.FC<StaffTrainerProps> = props => {
+  const [mode,setMode] = useState(0);
+  return <div className="space-y-3">
+    <div className="theory-lab"><div className="lab-row">
+      {drills.map((name,i)=><button key={name} aria-pressed={mode===i} onClick={()=>setMode(i)}>{name}</button>)}
+    </div></div>
+    {mode===0 && <Ladder {...props}/>}
+    {mode!==0 && <StaffDrill key={mode} interval={mode===2}/>}
+  </div>;
+};
+
+function StaffDrill({interval}:{interval:boolean}) {
+  const kinds: DrillKind[] = interval ? ['interval'] : ['major','pitch','minor','pitch'];
+  const [round,setRound] = useState(0);
+  const [q,setQ] = useState(()=>generateDrill('treble',kinds[0]));
+  const [picked,setPicked] = useState('');
+  function next(clef: 'treble'|'bass', n:number) {
+    setRound(n);
+    setPicked('');
+    setQ(generateDrill(clef,kinds[n%kinds.length]));
+  }
+  return <section className="theory-lab rounded-2xl bg-white p-4">
+    <div className="lab-row">{(['treble','bass'] as const).map(c=>
+      <button key={c} aria-pressed={q.clef===c} onClick={()=>next(c,round)}>{c==='bass'?'贝斯低音谱':'高音谱'}</button>)}</div>
+    <h4>{q.prompt}</h4>
+    <StaffDisplay clef={q.clef} midis={q.midis} spellings={q.spellings} keyId={q.keyId} bass8vb={false}/>
+    {interval && <p>线到线、间到间看三、五、七度。线到间或间到线看二、四、六、八度。再数半音定性质。</p>}
+    <div className="lab-row">{q.choices.map(s=><button key={s} disabled={!!picked}
+      aria-pressed={picked===s} onClick={()=>setPicked(s)}>{s}</button>)}</div>
+    {picked && <><div role="status" className="lab-card">
+      <strong>{picked===q.answer?'答对了':'正确答案'} · {q.answer}</strong><p>{q.explanation}</p>
+    </div><button onClick={()=>next(q.clef,round+1)}>下一题</button></>}
+  </section>;
+}
+
+const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
   const { progress, recordStaffAttempt, updateSettings } = useAppStore();
 
   const [clef, setClef] = useState<StaffClefMode>('treble');

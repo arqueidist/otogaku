@@ -15,6 +15,8 @@ export interface BassFretboardProps {
   scaleMidis?: number[];
   chordMidis?: number[];
   targetMidis?: number[];
+  initialWindow?: '0-5' | '5-9' | '8-12' | 'all';
+  noteLabels?: Record<number, string>;
   labelMode?: NoteLabelMode;
   keyId?: KeyId;
   flipStrings?: boolean;
@@ -38,6 +40,8 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
   scaleMidis = [],
   chordMidis = [],
   targetMidis = [],
+  initialWindow = '0-5',
+  noteLabels,
   labelMode = 'cde',
   keyId = 'C',
   flipStrings = false,
@@ -46,7 +50,7 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
   onNoteDown,
   className = '',
 }) => {
-  const [windowId, setWindowId] = useState<(typeof FRET_WINDOWS)[number]['id']>('0-5');
+  const [windowId, setWindowId] = useState<(typeof FRET_WINDOWS)[number]['id']>(initialWindow);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
   const visibleFrets = useMemo(() => {
@@ -159,7 +163,7 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                 const isTarget = targetSet.has(midi);
                 const isChord = chordPcSet.has(normalizePc(midi));
                 const isScale = scalePcSet.has(normalizePc(midi));
-                const label = formatNoteLabel(midi, labelMode, keyId) || str.name;
+                const label = (noteLabels?.[normalizePc(midi)] ?? formatNoteLabel(midi, labelMode, keyId)) || str.name;
                 return (
                   <button
                     type="button"
@@ -205,7 +209,7 @@ export const BassFretboard: React.FC<BassFretboardProps> = ({
                 const isTarget = targetSet.has(midi);
                 const isChord = chordPcSet.has(pc);
                 const isScale = scalePcSet.has(pc);
-                const label = formatNoteLabel(midi, labelMode, keyId);
+                const label = (noteLabels?.[normalizePc(midi)] ?? formatNoteLabel(midi, labelMode, keyId));
 
                 return (
                   <button

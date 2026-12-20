@@ -1,3 +1,4 @@
+import { PracticePanel } from './PracticePanel';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -42,7 +43,7 @@ export const CourseReader: React.FC<CourseReaderProps> = ({
   onJumpLesson,
 }) => {
   const course = getCourseById(courseId);
-  const { progress, markCourseRead } = useAppStore();
+  const { progress, markCourseRead, unlockCodex } = useAppStore();
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -65,6 +66,10 @@ export const CourseReader: React.FC<CourseReaderProps> = ({
     );
   }
 
+  const finish = () => {
+    markCourseRead(course.id);
+    if (course.codexIds?.length) unlockCodex(course.codexIds);
+  };
   const isRead = progress.readCourseIds.includes(course.id);
   const nextCourse = COURSE_ARTICLES.find((c) => c.number === course.number + 1);
 
@@ -290,11 +295,12 @@ export const CourseReader: React.FC<CourseReaderProps> = ({
         </div>
       </section>
 
+      {!!course.practicePrompts?.length && <PracticePanel key={course.id} prompts={course.practicePrompts}/>}
       {/* Footer Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-2xs">
         <button
           type="button"
-          onClick={() => markCourseRead(course.id)}
+          onClick={finish}
           className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold transition ${
             isRead
               ? 'bg-[#ECFDF5] text-[#059669]'
@@ -320,7 +326,7 @@ export const CourseReader: React.FC<CourseReaderProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (!isRead) markCourseRead(course.id);
+                if (!isRead) finish();
                 onSelectCourse(nextCourse.id);
               }}
               className="inline-flex items-center gap-1 rounded-2xl bg-[#141923] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#2A3346]"

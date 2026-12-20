@@ -1,4 +1,5 @@
 import {
+  analyzeKey, intervals, MAJOR_KEYS,
   buildChord,
   ChordQuality,
   getKeyInfo,
@@ -180,6 +181,35 @@ export function generateStaffQuestion(clef: StaffClefMode, tier: StaffTier): Sta
     answerLabel: label,
     mnemonic: buildMnemonic(writtenMidi, activeStave, keyId),
   };
+}
+
+export type DrillKind = 'major' | 'minor' | 'pitch' | 'interval';
+
+export function generateDrill(clef: 'bass' | 'treble', kind: DrillKind, key: KeyId = randomPick(MAJOR_KEYS).id) {
+  const keyId = kind === 'interval' ? 'C' : key;
+  const { notes, signature, relativeMinor } = analyzeKey(keyId);
+  const scale = clef === 'bass' ? getScaleMidisInRange(keyId,40,67) : getScaleMidisInRange(keyId,60,81);
+  const base = { clef, keyId, signature, spellings: {} as Record<number,string> };
+  if (kind === 'interval') {
+    // Natural notes preserve the diatonic distance on the staff.
+    const low = randomPick(scale.slice(0,-7));
+    const high = scale[scale.indexOf(low) + randomPick([1,2,3,4,5,6,7])];
+    return { ...base, midis:[low,high], prompt:'这两个音构成什么音程？',
+      choices:intervals.slice(1).map(i=>i.name), answer:intervals[high-low].name,
+      explanation:midiToNoteName(low)+' → '+midiToNoteName(high)+'，相距 '+(high-low)+' 个半音。' };
+  }
+  const explanation = signature.mnemonic+' '+signature.accidentals.join(' ')+' · '+keyId+' 大调的第六级是关系小调 '+relativeMinor+' 的主音。';
+  if (kind === 'pitch') {
+    const note = randomPick(notes);
+    const midi = randomPick(scale.filter(m=>normalizePc(m)===normalizePc(note.midi)));
+    return { ...base, midis:[midi], spellings:{[midi]:note.name},
+      prompt:'应用调号后，这个音的音名是？', answer:note.name,
+      choices:[...new Set([...'CDEFGAB',...signature.accidentals])],
+      explanation:note.name[0] + (note.name.length>1 ? ' 在各八度都要按调号变为 '+note.name : ' 保持自然音')+'。'+explanation };
+  }
+  const minor = kind === 'minor';
+  return { ...base, midis:[] as number[], prompt:minor?'这个调号对应哪个关系小调？':'这个调号对应哪个大调？',
+    choices:MAJOR_KEYS.map(k=>minor?k.relativeMinor:k.id), answer:minor?relativeMinor:keyId, explanation };
 }
 
 export type StaffAnswerPayload =

@@ -2,6 +2,7 @@ import { GrooveStyle, KeyId } from '../../theory';
 import { TrackScratchpad } from '../../store/progressStore';
 
 export interface JamPreset {
+  minor?: boolean;
   id: string;
   title: string;
   tag: string;
@@ -80,7 +81,44 @@ export const JAM_PRESETS: readonly JamPreset[] = [
     bpm: 154,
     codexId: 'mario-cadence',
   },
+  {
+    id:'parallel-ivm', title:'坂道系平行借用', tag:'催泪解决',
+    description:'沿 IV → IVm → I，听六级降半音再落到五级。',
+    bars:['I','IV','IVm','I'], defaultKey:'B', style:'sakamichi-ballad', bpm:86, codexId:'sakamichi-ivm',
+  },
+  {
+    id:'rock-finale', title:'热血摇滚终结', tag:'借用大三',
+    description:'从同主音小调借来两个和弦，沿 bVI → bVII → I 冲回主音。',
+    bars:['IV','bVI','bVII','I'], defaultKey:'Eb', style:'jrock-eighth', bpm:160, codexId:'mario-cadence',
+  },
+  {
+    id:'minor-leading', title:'小调和声导音张力', tag:'V7 强解决', minor:true,
+    description:'在 V7 升高自然小调的七级，听导音上行半音回到 i。',
+    bars:['i','iv','V7','i'], defaultKey:'A', style:'sakamichi-ballad', bpm:98, codexId:'harmonic-minor',
+  },
+  {
+    id:'city-chain', title:'都市感副属和弦链', tag:'City Pop',
+    description:'沿五度下行串起属七和弦，听张力在大七和弦上松开。',
+    bars:['Imaj7','III7','VI7','II7','V7','Imaj7','IVmaj7','V7'], defaultKey:'C',
+    style:'marunouchi-groove', bpm:108, codexId:'secondary-dominant',
+  },
 ] as const;
+
+const badges = {
+  T: {label:'主 T', style:'bg-emerald-100 text-emerald-900'},
+  S: {label:'下属 S', style:'bg-sky-100 text-sky-900'},
+  D: {label:'属 D', style:'bg-amber-100 text-amber-900'},
+  outside: {label:'借用/离调', style:'bg-purple-100 text-purple-900'},
+};
+
+export function functionBadge(token:string, minor=false) {
+  const degree = token.split('/')[0];
+  if (['V','V7'].includes(degree)) return badges.D;
+  if ((minor ? ['i'] : ['I','Imaj7','iii','vi','vi7']).includes(degree)) return badges.T;
+  if ((minor ? ['iv','IVm','bVI'] : ['ii','IV','IVmaj7']).includes(degree)) return badges.S;
+  if (minor && degree==='bVII') return badges.D;
+  return badges.outside;
+}
 
 export const EDITABLE_CHORD_TOKENS = [
   'I',
@@ -98,6 +136,7 @@ export const EDITABLE_CHORD_TOKENS = [
   'I/III',
   'bVI',
   'bVII',
+  'i', 'iv', 'V7', 'Imaj7', 'VI7', 'II7',
 ] as const;
 
 export function buildTrackId(name: string, size: number): string {

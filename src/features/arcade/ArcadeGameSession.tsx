@@ -60,6 +60,19 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
 
   const q = questions[idx];
 
+  const previewButton = (item: ArcadeQuestion, reveal: boolean) => {
+    const notes = item.preview;
+    if (!notes || progress.settings.silentMode || (!reveal && item.mode !== 'interval-sprint')) return null;
+    return (
+      <button type="button" className="mt-2 shrink-0 rounded-xl bg-[#EFF4FF] px-3 py-2 text-xs font-bold text-[#2563EB]"
+        onClick={() => audioEngine.playSequence(notes.map((midi, i) => ({
+          midi, delayMs: i * 650, duration: 0.6,
+        })))}>
+        {item.mode === 'interval-sprint' ? '试听两音' : '试听答案'}
+      </button>
+    );
+  };
+
   const clearPreviewTimer = () => {
     if (previewTimerRef.current !== null) {
       window.clearTimeout(previewTimerRef.current);
@@ -244,9 +257,11 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
                   className="flex items-center justify-between gap-2 rounded-xl bg-white p-2.5 text-xs ring-1 ring-[#E3E7F0]"
                 >
                   <div>
+                    <p>{wq.prompt}</p>
                     <div className="font-bold text-[#141923]">答案：{wq.correctLabel}</div>
                     <div className="text-[#5A6475]">{wq.aha.summary}</div>
                   </div>
+                  {previewButton(wq, true)}
                   {!wq.silentFriendly && (
                     <button
                       type="button"
@@ -331,9 +346,10 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
 
       <div className="rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-xs sm:p-5">
         <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${modeMeta.accent}`}>
-          {modeMeta.title} · {q.keyId} 大调
+          {modeMeta.title}{q.mode !== 'scale-builder' && q.mode !== 'interval-sprint' && q.mode !== 'diatonic-transpose' && <> · {q.keyId} 大调</>}
         </span>
         <p className="mt-2 text-sm font-bold text-[#141923]">{q.prompt}</p>
+        {previewButton(q, Boolean(answered))}
 
         {/* Playback strip (only for audio-based modes) */}
         {!q.silentFriendly && (
@@ -493,8 +509,8 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
             </div>
           )}
 
-          {(q.mode === 'progression' || q.mode === 'chord-color' || q.mode === 'degree-translator') && q.options && (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+          {q.options && (
+            <div role="group" aria-label="答案选项" className="grid gap-2.5 sm:grid-cols-2">
               {q.options.map((opt) => {
                 const isCorrectOpt = opt.id === q.correctId;
                 const isPicked = pickedOption === opt.id;
@@ -542,7 +558,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
             </div>
 
             <AhaCard
-              title="💡 听音小贴士"
+              title={q.silentFriendly ? "💡 解题思路" : "💡 听音小贴士"}
               summary={q.aha.summary}
               jpopTip={q.aha.jpopTip}
               codexId={q.aha.codexId}

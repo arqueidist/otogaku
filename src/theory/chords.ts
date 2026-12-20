@@ -1,3 +1,4 @@
+import { degreeName } from './harmony';
 import { getKeyInfo, KeyId, MAJOR_INTERVALS, normalizePc, pitchClassName } from './notes';
 
 export type ChordQuality = 'maj' | 'min' | 'dom7' | 'maj7' | 'min7' | 'sus4' | 'dim';
@@ -84,7 +85,7 @@ const ROMAN_TO_INDEX: Record<string, number> = {
   VII: 6,
 };
 
-function parseRomanDegreeToPc(token: string, keyId: KeyId): { pc: number; isLower: boolean; suffix: string } {
+function parseRomanDegreeToPc(token: string, keyId: KeyId): { degree: number; pc: number; isLower: boolean; suffix: string } {
   const { rootPc } = getKeyInfo(keyId);
   const match = /^([b#]?)(vii|iii|iv|vi|ii|v|i|VII|III|IV|VI|II|V|I)(.*)$/.exec(token.trim());
   if (!match) {
@@ -99,6 +100,7 @@ function parseRomanDegreeToPc(token: string, keyId: KeyId): { pc: number; isLowe
   if (acc === 'b') semi -= 1;
   if (acc === '#') semi += 1;
   return {
+    degree: degIndex + 1,
     pc: normalizePc(rootPc + semi),
     isLower,
     suffix,
@@ -128,10 +130,10 @@ export function parseDegreeChord(degreeToken: string, keyId: KeyId = 'C'): Resol
     quality = parsed.isLower ? 'min' : 'maj';
   }
 
-  let bassPc = parsed.pc;
-  if (slashPart) {
-    bassPc = parseRomanDegreeToPc(slashPart, keyId).pc;
-  }
+  const bass = slashPart ? parseRomanDegreeToPc(slashPart, keyId) : parsed;
+  const bassPc = bass.pc;
+  const rootName = degreeName(keyId, parsed.degree, parsed.pc);
+  const slash = bassPc === parsed.pc ? '' : '/' + degreeName(keyId, bass.degree, bassPc);
 
   // Use flats when key prefers flats OR when chord itself is a flat-borrowed chord like bVI / bVII / IVm
   const useFlats = info.preferFlats || mainPart.startsWith('b') || degreeToken === 'IVm';
@@ -139,7 +141,7 @@ export function parseDegreeChord(degreeToken: string, keyId: KeyId = 'C'): Resol
 
   return {
     token: degreeToken,
-    symbol: built.symbol,
+    symbol: rootName + QUALITY_SUFFIX[quality] + slash,
     rootPc: parsed.pc,
     bassPc,
     quality,

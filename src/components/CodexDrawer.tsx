@@ -44,6 +44,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, onClose, focusEn
       return (
         entry.title.toLowerCase().includes(q) ||
         entry.oneLiner.toLowerCase().includes(q) ||
+        entry.cheatSheet.toLowerCase().includes(q) ||
         entry.jpopVibe.toLowerCase().includes(q)
       );
     });

@@ -1,9 +1,11 @@
+import { mapChallenge, build, circle } from './practice';
 import { CourseArticle } from './courseTypes';
 
 export const COURSES_PART_1: CourseArticle[] = [
   {
     id: 'c01-cde-doremi',
     number: 1,
+    practicePrompts: [build('C')],
     level: '绝对零基础',
     title: '彻底搞懂 C D E F G A B 与 Do Re Mi',
     subtitle: '零基础第一课：为什么用 C 当 Do？10 秒记住所有音名、唱名和简谱数字',
@@ -104,6 +106,7 @@ export const COURSES_PART_1: CourseArticle[] = [
   {
     id: 'c02-semitone-sharps',
     number: 2,
+    practicePrompts: [{type:'interval-trainer-lab',quizIntervals:[1,2],label:'分辨半音与全音',hint:'从 C 出发，走一格选 m2，走两格选 M2。黑键也算一格。'},build('G')],
     level: '绝对零基础',
     title: '黑键、半音、全音与 # / b 升降号',
     subtitle: '搞明白 12 个半音的底层逻辑，看懂所有黑键和带 # / b 的和弦',
@@ -177,6 +180,7 @@ export const COURSES_PART_1: CourseArticle[] = [
   {
     id: 'c03-rhythm-beats',
     number: 3,
+    practicePrompts: [{...build('C'),label:'一拍一音拼 C 大调',hint:'匀速数两小节，每拍点一个白键。第七拍完成拼调，第八拍唱高音 Do。'}],
     level: '绝对零基础',
     title: '节拍、拍号与节奏型（4/4 拍与音符时值）',
     subtitle: '听懂鼓点怎么数“1-2-3-4”，分清四分、八分、十六分与日偶反拍切分',
@@ -244,6 +248,7 @@ export const COURSES_PART_1: CourseArticle[] = [
   {
     id: 'c04-bass-guide',
     number: 4,
+    practicePrompts: [mapChallenge('E',1),{type:'interval-trainer-lab',initialKey:'E',quizIntervals:[5,7,12],label:'从 E 找贝斯四度、五度和八度',hint:'在指板上找两点。纯四度选 P4，纯五度选 P5，八度选 P8。'}],
     level: '乐器与识谱',
     title: '4 弦电贝斯完全入门图鉴（空弦与几何记忆法）',
     subtitle: '不用背 52 个格子！用 3 个指板几何图形直接打通整把贝斯',
@@ -322,6 +327,7 @@ export const COURSES_PART_1: CourseArticle[] = [
   {
     id: 'c05-staff-complete',
     number: 5,
+    practicePrompts: [circle('D'),build('F')],
     level: '乐器与识谱',
     title: '五线谱零基础速通说明书（高音/低音/调号/8vb）',
     subtitle: '告别一个个数线！用 4 个地标音 + 2 句调号口诀轻松读懂钢琴与贝斯谱',

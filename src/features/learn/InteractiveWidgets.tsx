@@ -1,3 +1,4 @@
+import { TheoryLab } from './TheoryLab';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play, Square, Volume2 } from 'lucide-react';
 import { CourseWidgetType } from '../../data/courseTypes';
@@ -5,7 +6,7 @@ import {
   buildChord,
   CHORD_QUALITY_LABELS,
   ChordQuality,
-  getKeyInfo,
+  formatNoteLabel,
   getMajorScaleMidis,
   GrooveStyle,
   KeyId,
@@ -121,8 +122,6 @@ export const CourseWidget: React.FC<CourseWidgetProps> = ({ type }) => {
   }, []);
 
   const scaleMidis = useMemo(() => getMajorScaleMidis(selectedKey, 4), [selectedKey]);
-  const keyInfo = getKeyInfo(selectedKey);
-
   if (type === 'note-mapping-table') {
     return (
       <div className="rounded-2xl border border-[#E3E7F0] bg-[#FAFBFD] p-3.5">
@@ -316,6 +315,10 @@ export const CourseWidget: React.FC<CourseWidgetProps> = ({ type }) => {
     );
   }
 
+  if (type === 'key-builder-lab' || type === 'circle-of-fifths-lab' || type === 'interval-trainer-lab' || type === 'chord-voicing-lab' || type === 'minor-modes-lab' || type === 'fretboard-map-lab') {
+    return <TheoryLab type={type} />;
+  }
+
   if (type === 'key-scale-table') {
     return (
       <div className="rounded-2xl border border-[#E3E7F0] bg-[#FAFBFD] p-3.5 space-y-3">
@@ -351,7 +354,7 @@ export const CourseWidget: React.FC<CourseWidgetProps> = ({ type }) => {
             >
               <span className="text-[10px] font-bold text-[#8E96A4]">{i + 1}级</span>
               <span className="text-sm font-extrabold text-[#141923]">
-                {pitchClassName(midi, keyInfo.preferFlats)}
+                {formatNoteLabel(midi, 'cde', selectedKey)}
               </span>
               {i === 0 && <span className="text-[9px] font-bold text-[#E63973]">主音</span>}
               {i === 5 && <span className="text-[9px] font-bold text-[#2563EB]">关系小</span>}

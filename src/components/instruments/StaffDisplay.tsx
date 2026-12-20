@@ -8,13 +8,14 @@ import {
   StaveNote,
   Voice,
 } from 'vexflow';
-import { KeyId, midiToVexKey, soundingBassToWrittenMidi } from '../../theory';
+import { naturalMidi, KeyId, midiToVexKey, soundingBassToWrittenMidi } from '../../theory';
 
 export interface StaffDisplayProps {
   clef: 'treble' | 'bass' | 'grand';
+  spellings?: Record<number,string>;
   midis: number[];
   bassMidis?: number[];
-  keyId?: KeyId;
+  keyId?: KeyId | 'F#';
   preferFlats?: boolean;
   bass8vb?: boolean;
   highlightMidis?: number[];
@@ -42,6 +43,7 @@ export function resolveStaffNotes(
 
 export const StaffDisplay: React.FC<StaffDisplayProps> = ({
   clef,
+  spellings,
   midis,
   bassMidis,
   keyId = 'C',
@@ -81,6 +83,11 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
         const sorted = [...noteMidis].sort((a, b) => a - b);
         const mapped = sorted.map((raw) => {
           const written = staveClef === 'bass' && bass8vb ? soundingBassToWrittenMidi(raw) : raw;
+          const name = spellings?.[raw];
+          if (name) {
+            const octave = (written - naturalMidi(name)) / 12 - 1;
+            return { raw, written, vex: {key: name.toLowerCase() + '/' + octave} };
+          }
           return { raw, written, vex: midiToVexKey(written, keyId, preferFlats) };
         });
 
@@ -132,7 +139,7 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
       // Safe fallback in headless/test DOM environments where SVG metrics may be absent
       host.innerHTML = `<div class="py-6 text-center text-xs text-[#5A6475]">五线谱视图 (${clef})</div>`;
     }
-  }, [clef, midis, bassMidis, keyId, preferFlats, bass8vb, highlightMidis, compact]);
+  }, [clef, spellings, midis, bassMidis, keyId, preferFlats, bass8vb, highlightMidis, compact]);
 
   return (
     <div

@@ -1,9 +1,11 @@
+import { mapChallenge, build, circle, thirds } from './practice';
 import { CourseArticle } from './courseTypes';
 
 export const COURSES_PART_2: CourseArticle[] = [
   {
     id: 'c06-scales-keys',
     number: 6,
+    practicePrompts: [build('B'),circle('D'),mapChallenge('B',3)],
     level: '和声与日系套路',
     title: '音阶与 12 个调：大调、小调与“关系大小调”',
     subtitle: '彻底明白什么是“C 大调 / Am”，为什么一首歌能移到 12 个调',
@@ -17,9 +19,21 @@ export const COURSES_PART_2: CourseArticle[] = [
           '如果把 12 个半音比作一整盒颜料，**音阶（Scale）**就是作曲家挑出来的“7 支本曲专用色”。',
           '只要你从任意一个音出发，严格按照 **全-全-半-全-全-全-半**（半音间隔 `0, 2, 4, 5, 7, 9, 11`）往右挑 7 个音，得到的永远是明亮阳光的**大调音阶**！从 C 出发刚好全踩白键，所以 C 大调没有升降号；从 G 出发时第 7 音必须升半音踩到黑键 **F#**，这就是 G 大调有 1 个升号的原因！',
         ],
-        widget: 'key-scale-table',
+        widget: 'key-builder-lab',
       },
       {
+        heading: '七字母唯一原则 · 先排座位，再调音高',
+        paragraphs: [
+          '在纸上写 B C D E F G A，七个字母各占一级。B 到 C 天生只有半音，第一步要全音，把 C 升到 C#。从 C# 再走两格到 D#。若把 D# 写成 Eb，下一步又是 E，就有两个 E 却没有 D，五线谱也失去了逐级上行的样子。',
+          'D# 到 E 恰好半音。接着连走三个全音得到 F#、G#、A#，最后 A# 离高音 B 正好半音。现在从头读 B C# D# E F# G# A#，黑键有五个。判断拼写要同时核对字母与距离。',
+        ],
+        table: { headers:['新主音','沿用后再加','黑键总数'], rows:[
+          ['C','无','0'],['G','F#','1'],['D','C#','2'],['A','G#','3'],['E','D#','4'],['B','A#','5']
+        ] },
+        bullets:['每次从旧调第五级重新起跑，旧调第四级变成新调第七级，要升半音。','只在这段路线里每次多一枚黑键。再走到 F# 时新增的 E# 是白键。'],
+      },
+      {
+        widget: 'circle-of-fifths-lab',
         heading: '2. 什么是“关系小调”（比如 C 大调 / Am）？',
         paragraphs: [
           '很多人扒日系歌时困惑：“这首歌听起来有点酷/忧郁，到底是 C 大调还是 A 小调？”',
@@ -31,6 +45,7 @@ export const COURSES_PART_2: CourseArticle[] = [
         },
       },
       {
+        widget: 'key-scale-table',
         heading: '3. 日系高频 6 大调速查表（覆盖 85% 热门动漫/日偶曲）',
         paragraphs: [
           '虽然理论上有 12 个大调，但实际扒歌时下面 6 个调占了绝大多数，先混熟它们的升降号就够用了：',
@@ -76,6 +91,8 @@ export const COURSES_PART_2: CourseArticle[] = [
   {
     id: 'c07-intervals-chords',
     number: 7,
+    practicePrompts: [thirds,build('Eb'),
+      {type:'chord-voicing-lab',initialKey:'D',degree:3,practice:true,label:'拼 D 大调的 F#m',hint:'从三级出发，向上隔一个音取一个。'}],
     level: '和声与日系套路',
     title: '音程与和弦构造大全（附实时和弦公式计算器）',
     subtitle: '用“半音数公式”自己推算所有大/小三和弦、七和弦、Sus4 与分数和弦',
@@ -102,6 +119,23 @@ export const COURSES_PART_2: CourseArticle[] = [
         widget: 'chord-formula-lab',
       },
       {
+        heading: '换一个音，和弦就换了表情',
+        paragraphs:['以 C 为 0，表中每个数字都从根音重新数。用右手弹表里的音，左手或贝斯弹低 C。音跨得太远就把根音交给左手，右手只弹剩下的音。'],
+        table:{headers:['符号','半音公式','钢琴用音与听感','贝斯可试'],rows:[
+          ['Caug 增三','0 4 8','C E G#，悬浮','C → G# → A'],
+          ['Cdim 减三','0 3 6','C Eb Gb，收紧','C → Gb'],
+          ['Csus2','0 2 7','C D G，清透','C → G'],
+          ['Csus4','0 5 7','C F G，等 F 落到 E','持续 C'],
+          ['Cadd9','0 4 7 14','C E G D，亮而开阔','C → G'],
+          ['Cmaj7','0 4 7 11','C E G B，柔亮','C → B'],
+          ['C7','0 4 7 10','C E G Bb，想去 F','C → F'],
+          ['Cm7','0 3 7 10','C Eb G Bb，柔暗','C → G'],
+          ['Cm7b5','0 3 6 10','C Eb Gb Bb，紧张','C → F → Bb']
+        ]},
+        bullets:['贝斯栏是短句或下一和弦的落点，不要求同时弹。减五和增五出现时不要习惯性补纯五度。','sus 拿掉三音；add9 留着三音。9 与 2 同名，高八度写作 14 半音。'],
+        audioExamples:[{type:'chord',label:'听 Caug',midis:[60,64,68]},{type:'chord',label:'听 Cm7b5',midis:[60,63,66,70]}],
+      },
+      {
         heading: '2. 什么是「分数和弦（Slash Chord）」比如 G/B、C/E？',
         paragraphs: [
           '很多新手看到 `G/B` 以为是“G 和弦或者 B 和弦二选一”，大错特错！',
@@ -109,6 +143,7 @@ export const COURSES_PART_2: CourseArticle[] = [
         ],
       },
       {
+        widget: 'interval-trainer-lab',
         heading: '3. 常用音程半音速查表（扒旋律与拼和弦底座）',
         paragraphs: [
           '音程就是“两个音之间隔了几个半音”。熟记下面 5 个核心音程，你既能自己造和弦，也能一秒听出副歌旋律跳了多远：',
@@ -151,6 +186,7 @@ export const COURSES_PART_2: CourseArticle[] = [
   {
     id: 'c08-jpop-harmony',
     number: 8,
+    practicePrompts: [circle('B'),build('B')],
     level: '和声与日系套路',
     title: '级数系统与日系流行/摇滚/偶像和声宝典',
     subtitle: '把 Love Live! / 指原系 / 坂道系 / J-Rock 最核心的 7 套黄金进行一次吃透',
@@ -181,6 +217,19 @@ export const COURSES_PART_2: CourseArticle[] = [
           '平时听 J-Pop、J-Rock 和日偶歌时，绝大多数副歌都是下面这 7 套黄金骨架或其小变体：',
         ],
         widget: 'jpop-progression-bank',
+      },
+      {
+        heading:'从功能听懂王道进行 · 4–5–3–6',
+        paragraphs:[
+          '主功能 T 给人稳定感，I 最明确，iii、vi 因与 I 共享两个音也能暂时落脚。下属 S（IV、ii）带你离开主音。属 D（V、vii°）含第七级导音，向上半音就回主音。功能会随上下文变化。',
+          '弹 F → G → Em → Am。G 的 G、B 两音可以原地留给 Em，只让 D 走到 E。听众期待的 C 被推迟，接着 Em 的 E 又留给 Am。这样一边推进一边保留熟悉的声音。',
+          '把旋律和低音一起下移半音到 B 调。先让贝斯每小节弹一个根音，再给钢琴加三音与五音。最后对照两版，唱相同的首调级数。'
+        ],
+        table:{headers:['级数','C 调','B 调','常见功能'],rows:[
+          ['IV','F A C','E G# B','S'],['V','G B D','F# A# C#','D'],['iii','E G B','D# F# A#','T'],['vi','A C E','G# B D#','T']
+        ]},
+        audioExamples:[{type:'progression',label:'C 调 F–G–Em–Am',bars:['IV','V','iii','vi'],keyId:'C'},
+          {type:'progression',label:'B 调 E–F#–D#m–G#m',bars:['IV','V','iii','vi'],keyId:'B'}],
       },
       {
         heading: '3. 三个“调外魔法和弦”：为什么一用就抓耳？',
@@ -221,6 +270,7 @@ export const COURSES_PART_2: CourseArticle[] = [
   {
     id: 'c09-arrangement-practice',
     number: 9,
+    practicePrompts: [thirds,circle('G')],
     level: '编配与扒谱实战',
     title: '实战编配：钢琴伴奏织体 & 贝斯加花技巧',
     subtitle: '学完和弦怎么弹才像真日系歌曲？左手就近连接 + 贝斯 4 阶进化路线',
@@ -293,6 +343,7 @@ export const COURSES_PART_2: CourseArticle[] = [
   {
     id: 'c10-transcribe-playbook',
     number: 10,
+    practicePrompts: [circle('D'),build('Eb')],
     level: '编配与扒谱实战',
     title: '从零独立扒一首歌：完整实战 SOP 与排错手册',
     subtitle: '把你手机里最爱的歌拖进“工坊 → 本地音频扒谱台”，照这 5 步拆出整首副歌',

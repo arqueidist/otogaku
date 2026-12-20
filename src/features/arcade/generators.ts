@@ -12,6 +12,7 @@ import {
   parseDegreeChord,
   pitchClassName,
 } from '../../theory';
+import { theoryRound, TheoryMode } from './theoryRound';
 import { AhaExplain } from '../../data/lessonTypes';
 
 export type ArcadeModeId =
@@ -21,7 +22,8 @@ export type ArcadeModeId =
   | 'interval-motif'
   | 'fret-key-flash'
   | 'degree-translator'
-  | 'chord-builder';
+  | 'chord-builder'
+  | TheoryMode;
 export type Difficulty = 'easy' | 'normal' | 'jpop-hell';
 
 export interface ArcadeOption {
@@ -40,6 +42,7 @@ export interface ArcadeQuestion {
   correctId: string;
   correctLabel: string;
   options?: ArcadeOption[];
+  preview?: number[][];
   bars?: string[];
   style?: GrooveStyle;
   bpm?: number;
@@ -123,6 +126,21 @@ export const ARCADE_MODES: readonly ArcadeModeMeta[] = [
     badge: '静音可刷',
     accent: 'bg-[#F1F5F9] text-[#334155]',
     silentFriendly: true,
+  },
+  {
+    id: 'scale-builder', title: '12 调音阶与调号速算', badge: 'Scale Builder',
+    subtitle: '按级数拼音名、数升降号，再从完整音阶反查调名。',
+    accent: 'bg-emerald-50 text-emerald-700', silentFriendly: true,
+  },
+  {
+    id: 'interval-sprint', title: '音程推算与听辨', badge: 'Interval Sprint',
+    subtitle: '从起音推终点，或看两音认距离。有声时可试听两音。',
+    accent: 'bg-blue-50 text-blue-700', silentFriendly: true,
+  },
+  {
+    id: 'diatonic-transpose', title: '顺阶和弦与日系套路换调', badge: 'Transpose',
+    subtitle: '把罗马数字换成和弦，答完试听整组进行。',
+    accent: 'bg-rose-50 text-rose-700', silentFriendly: true,
   },
 ];
 
@@ -295,6 +313,9 @@ export function generateArcadeRound(
   difficulty: Difficulty,
   count = 8
 ): ArcadeQuestion[] {
+  if (mode === 'scale-builder' || mode === 'interval-sprint' || mode === 'diatonic-transpose') {
+    return theoryRound(mode, difficulty, count, shuffled);
+  }
   const keys = KEYS_BY_DIFF[difficulty];
   const questions: ArcadeQuestion[] = [];
 

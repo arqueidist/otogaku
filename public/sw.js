@@ -1,23 +1,16 @@
-const CACHE_NAME = 'otogaku-static-v4';
+const CACHE_NAME = 'otogaku-static-v5';
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
 async function precacheShellAndAssets() {
   const cache = await caches.open(CACHE_NAME);
   await cache.addAll(PRECACHE_URLS);
-  try {
-    const res = await fetch('./index.html', { cache: 'no-store' });
-    if (res.ok) {
-      const html = await res.text();
-      const matches = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)).map(
-        (m) => m[1]
-      );
-      if (matches.length > 0) {
-        await cache.addAll(Array.from(new Set(matches)));
-      }
-    }
-  } catch {
-    // Offline during install; core shell is already cached
-  }
+  // Install the exact graph referenced by the cached shell. A failed download
+  // must leave the previous worker active instead of replacing it with HTML only.
+  const shell = await cache.match('./index.html');
+  const html = await shell.text();
+  const assets = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g), m => m[1]);
+  if (!assets.length) throw new Error('No built assets in index.html');
+  await cache.addAll([...new Set(assets)]);
 }
 
 self.addEventListener('install', (event) => {
@@ -28,7 +21,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('otogaku-static-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -49,7 +42,7 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(async () => {
-          const cached = (await caches.match(req)) || (await caches.match('./index.html'));
+          const cached = (await caches.match('./index.html')) || (await caches.match(req));
           return cached || new Response('Offline', { status: 503, statusText: 'Offline' });
         })
     );

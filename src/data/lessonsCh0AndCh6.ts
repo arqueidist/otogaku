@@ -574,7 +574,7 @@ export const LESSONS_CH6: LessonDef[] = [
         barsAnswer: [],
         melodyMidis: [69, 70, 67, 65],
         aha: {
-          summary: '🏆 恭喜达成全站 7 章 28 关大师通关！从连 C=Do 都不熟，到现在能自己定调、扒 8 小节借用和弦并摸出非 C 调旋律——去「工坊 → 本地音频扒谱台」实战扒一首你最爱的真歌吧！',
+          summary: '🏆 恭喜通过第 6 章大师拆解！从连 C=Do 都不熟，到现在能自己定调、扒 8 小节借用和弦并摸出非 C 调旋律——去「工坊 → 本地音频扒谱台」实战扒一首你最爱的真歌吧！',
           codexId: 'transcribe-sop',
         },
       },

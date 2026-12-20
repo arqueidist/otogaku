@@ -1,3 +1,5 @@
+import { PracticePanel } from './PracticePanel';
+import { freeLabs } from '../../data/practice';
 import React, { useState } from 'react';
 import { BookMarked, CheckCircle2, ChevronRight, Clock, VolumeX } from 'lucide-react';
 import { COURSE_ARTICLES } from '../../data/courses';
@@ -41,7 +43,7 @@ export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF4FF] px-2.5 py-0.5 text-xs font-bold text-[#2563EB]">
               <BookMarked className="h-3.5 w-3.5" />
-              零基础到扒谱 · 10 篇图文实战课
+              零基础到扒谱 · {COURSE_ARTICLES.length} 篇图文实战课
             </div>
             <h1 className="mt-2 text-lg font-extrabold text-[#141923]">
               系统乐理课堂（文字精讲 + 互动工具 + 随堂测验）
@@ -88,6 +90,7 @@ export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
           ))}
         </div>
       </section>
+      <PracticePanel title="🧪 自由乐理实验室" prompts={freeLabs}/>
 
       {/* Course Cards */}
       <div className="space-y-2.5">

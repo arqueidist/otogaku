@@ -5,7 +5,7 @@ import { CHAPTERS, LESSONS } from '../data/lessons';
 import { CODEX_ENTRIES } from '../data/codex';
 import { COURSE_ARTICLES } from '../data/courses';
 
-describe('Zero-baseline C/Do mode, 28-lesson Quest, and 10-course Theory Reader', () => {
+describe('Zero-baseline C/Do mode, 32-lesson Quest, and 15-course Theory Reader', () => {
   it('supports C/Do dual label mode ("both") and sets it as default for beginners', () => {
     expect(formatNoteLabel(60, 'both', 'C')).toBe('C/Do');
     expect(formatNoteLabel(64, 'both', 'C')).toBe('E/Mi');
@@ -27,14 +27,14 @@ describe('Zero-baseline C/Do mode, 28-lesson Quest, and 10-course Theory Reader'
     expect(sanitized.readCourseIds).toEqual(['c01-cde-doremi']);
   });
 
-  it('expands Quest curriculum to 7 chapters (Ch 0..6) and 28 lessons (0-1..6-4)', () => {
-    expect(CHAPTERS).toHaveLength(7);
+  it('expands Quest curriculum to 8 chapters (Ch 0..7) and 32 lessons (0-1..7-4)', () => {
+    expect(CHAPTERS).toHaveLength(8);
     expect(CHAPTERS[0].id).toBe(0);
     expect(CHAPTERS[6].id).toBe(6);
-    expect(LESSONS).toHaveLength(28);
+    expect(LESSONS).toHaveLength(32);
     expect(LESSONS[0].id).toBe('0-1');
     expect(LESSONS[27].id).toBe('6-4');
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(28);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(32);
 
     const codexSet = new Set(CODEX_ENTRIES.map((c) => c.id));
     for (const lesson of LESSONS) {
@@ -52,10 +52,10 @@ describe('Zero-baseline C/Do mode, 28-lesson Quest, and 10-course Theory Reader'
     }
   });
 
-  it('provides 10 comprehensive readable + interactive Theory & Practice courses', () => {
-    expect(COURSE_ARTICLES).toHaveLength(10);
+  it('provides 15 comprehensive readable + interactive Theory & Practice courses', () => {
+    expect(COURSE_ARTICLES).toHaveLength(15);
     const ids = new Set(COURSE_ARTICLES.map((c) => c.id));
-    expect(ids.size).toBe(10);
+    expect(ids.size).toBe(15);
 
     for (const course of COURSE_ARTICLES) {
       expect(course.title.length).toBeGreaterThan(4);

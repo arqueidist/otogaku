@@ -3,6 +3,8 @@ import { LESSONS_CH0, LESSONS_CH6 } from './lessonsCh0AndCh6';
 import { LESSONS_CH1_TO_3 } from './lessonsCh1to3';
 import { LESSONS_CH4_TO_5 } from './lessonsCh4to5';
 
+import { LESSONS_CH7 } from './lessonsCh7';
+
 export * from './lessonTypes';
 
 export const CHAPTERS: readonly ChapterDef[] = [
@@ -48,6 +50,12 @@ export const CHAPTERS: readonly ChapterDef[] = [
     subtitle: '贝斯半音趋近加花、钢琴就近转位、调号 3 秒速读与 F 调大师拆解',
     accent: 'bass',
   },
+  {
+    id: 7,
+    title: '第 7 章 · 12 调融会贯通与进阶和声',
+    subtitle: '升降号调、小调导音与王道、丸之内移调实战',
+    accent: 'piano',
+  },
 ] as const;
 
 const ORDERED_CH1_TO_5: LessonDef[] = [...LESSONS_CH1_TO_3, ...LESSONS_CH4_TO_5].map((l, idx) => ({
@@ -59,6 +67,7 @@ export const LESSONS: readonly LessonDef[] = [
   ...LESSONS_CH0,
   ...ORDERED_CH1_TO_5,
   ...LESSONS_CH6,
+  ...LESSONS_CH7,
 ];
 
 export function getLessonById(id: string): LessonDef | undefined {

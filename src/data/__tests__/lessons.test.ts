@@ -4,13 +4,13 @@ import { CODEX_ENTRIES } from '../codex';
 import { parseDegreeChord } from '../../theory';
 
 describe('Quest 20-lesson curriculum integrity', () => {
-  it('defines 7 chapters and 28 lessons (0-1 through 6-4)', () => {
-    expect(CHAPTERS).toHaveLength(7);
-    expect(LESSONS).toHaveLength(28);
+  it('defines 8 chapters and 32 lessons (0-1 through 7-4 inclusive)', () => {
+    expect(CHAPTERS).toHaveLength(8);
+    expect(LESSONS).toHaveLength(32);
     const ids = LESSONS.map((l) => l.id);
     expect(ids[0]).toBe('0-1');
     expect(ids[27]).toBe('6-4');
-    expect(new Set(ids).size).toBe(28);
+    expect(new Set(ids).size).toBe(32);
   });
 
   it('links every lesson to valid Codex IDs and valid chord tokens', () => {
