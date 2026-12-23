@@ -1,16 +1,25 @@
-const CACHE_NAME = 'otogaku-static-v6';
+const CACHE_VERSION = '__OTOGAKU_CACHE_VERSION__';
+const CACHE_NAME = CACHE_VERSION.startsWith('__') ? 'otogaku-static-v7' : CACHE_VERSION;
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg'];
 
+async function loadPrecacheManifest() {
+  const res = await fetch('./precache-manifest.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`Precache manifest HTTP ${res.status}`);
+  const list = await res.json();
+  if (!Array.isArray(list) || !list.length) throw new Error('Precache manifest is empty');
+  const valid = list.filter(
+    (u) => typeof u === 'string' && u.startsWith('./') && !u.includes('://') && !u.startsWith('//')
+  );
+  if (!valid.length) throw new Error('Precache manifest has no valid local entries');
+  return valid;
+}
+
 async function precacheShellAndAssets() {
+  const manifestUrls = await loadPrecacheManifest();
   const cache = await caches.open(CACHE_NAME);
-  await cache.addAll(PRECACHE_URLS);
-  // Install the exact graph referenced by the cached shell. A failed download
-  // must leave the previous worker active instead of replacing it with HTML only.
-  const shell = await cache.match('./index.html');
-  const html = await shell.text();
-  const assets = Array.from(html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g), m => m[1]);
-  if (!assets.length) throw new Error('No built assets in index.html');
-  await cache.addAll([...new Set(assets)]);
+  // Atomically precache shell + every lazy chunk listed in precache-manifest.json.
+  // Rejecting on failure leaves the previous Service Worker and complete cache intact.
+  await cache.addAll([...new Set([...PRECACHE_URLS, ...manifestUrls])]);
 }
 
 self.addEventListener('install', (event) => {

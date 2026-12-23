@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { BASS_STRINGS, degreeName, LabKey, MAJOR_INTERVALS, MINOR_INTERVALS, naturalMidi, normalizePc, pitchClassName } from '../../theory';
+import { useAppStore } from '../../store/AppContext';
 import type { Play } from './LabInstruments';
 
 const scales = ['自然大调','自然小调','大调五声','小调五声'];
 const labels = ['音名','首调级数','C-Do 双标'];
 const frets = Array.from({length:13},(_,i)=>i);
-const strings = [...BASS_STRINGS].reverse();
+const standardStrings = [...BASS_STRINGS].reverse();
+const flippedStrings = [...BASS_STRINGS];
 const white = (m:number)=>!pitchClassName(m).includes('#');
 const fixed = ['Do','Re','Mi','Fa','Sol','La','Si'];
 type Props = {tonic:LabKey; play:Play; practice?:boolean; degree?:number};
@@ -23,6 +25,8 @@ export function FretboardMap(props:Props) {
 }
 
 function MapRound({tonic,play,practice,degree=3,mode,label,highlight}:Props & {mode:number;label:number;highlight:boolean}) {
+  const { progress } = useAppStore();
+  const strings = progress?.settings?.bassFlipView ? flippedStrings : standardStrings;
   const minor = mode%2===1;
   const root = 60+naturalMidi(tonic);
   const notes = (minor?MINOR_INTERVALS:MAJOR_INTERVALS).map((offset,i)=>({

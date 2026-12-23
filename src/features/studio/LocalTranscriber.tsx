@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AudioWaveform,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Pause,
   Play,
   Plus,
@@ -19,6 +23,7 @@ import {
 import {
   addScratchBar,
   buildTrackId,
+  formatScratchpadText,
   formatSeconds,
   removeScratchBar,
   ScratchBar,
@@ -32,7 +37,7 @@ import { BassFretboard } from '../../components/instruments/BassFretboard';
 const SPEED_OPTIONS = [0.5, 0.65, 0.75, 0.85, 1.0] as const;
 
 export const LocalTranscriber: React.FC = () => {
-  const { progress, saveTrackScratchpad, updateSettings } = useAppStore();
+  const { progress, saveTrackScratchpad, deleteTrackScratchpad, updateSettings } = useAppStore();
   const controllerRef = useRef<LocalAudioController | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -45,6 +50,7 @@ export const LocalTranscriber: React.FC = () => {
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const loadTokenRef = useRef(0);
+  const draggingWaveformRef = useRef(false);
   const loopConfigRef = useRef({ enabled: false, active: false, a: null as number | null, b: null as number | null });
 
   const [pointA, setPointA] = useState<number | null>(null);
@@ -58,6 +64,9 @@ export const LocalTranscriber: React.FC = () => {
   const [guessKey, setGuessKey] = useState<KeyId>('C');
   const [dockedInstrument, setDockedInstrument] = useState<'bass' | 'piano'>('bass');
   const [scratchBars, setScratchBars] = useState<ScratchBar[]>([]);
+  const [savedListOpen, setSavedListOpen] = useState(false);
+  const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null);
+  const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
 
   const loopBounds = useMemo(
     () => normalizeLoopBounds(pointA, pointB, duration),
@@ -113,18 +122,69 @@ export const LocalTranscriber: React.FC = () => {
     return () => window.cancelAnimationFrame(rafId);
   }, [playing, loopEnabled, loopBounds]);
 
-  // Persist per-song scratchpad automatically (metadata + bars ONLY, never audio bytes)
+  // Persist per-song scratchpad automatically with 300ms debounce (metadata + bars ONLY, never audio bytes)
+  // Flush any pending save on track switch or unmount so rapid edits within 300ms are never lost.
+  const pendingSaveRef = useRef<{
+    id: string;
+    payload: Parameters<typeof saveTrackScratchpad>[1];
+  } | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const suppressNextSaveRef = useRef(false);
+  const saveFnRef = useRef(saveTrackScratchpad);
+  saveFnRef.current = saveTrackScratchpad;
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (pending) {
+      pendingSaveRef.current = null;
+      saveFnRef.current(pending.id, pending.payload);
+    }
+  }, []);
+
   useEffect(() => {
     if (!trackId || !trackName) return;
-    saveTrackScratchpad(trackId, {
-      trackName,
-      keyId: guessKey,
-      bpm: tappedBpm,
-      bars: scratchBars,
-      updatedAt: new Date().toISOString(),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackId, guessKey, tappedBpm, scratchBars]);
+    if (suppressNextSaveRef.current) {
+      suppressNextSaveRef.current = false;
+      return;
+    }
+    if (pendingSaveRef.current && pendingSaveRef.current.id !== trackId) {
+      flushPendingSave();
+    }
+    pendingSaveRef.current = {
+      id: trackId,
+      payload: {
+        trackName,
+        keyId: guessKey,
+        bpm: tappedBpm,
+        bars: scratchBars,
+        updatedAt: new Date().toISOString(),
+      },
+    };
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      flushPendingSave();
+    }, 300);
+  }, [trackId, trackName, guessKey, tappedBpm, scratchBars, flushPendingSave]);
+
+  useEffect(() => {
+    const handlePageHide = () => flushPendingSave();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      flushPendingSave();
+    };
+  }, [flushPendingSave]);
 
   // Draw waveform canvas
   useEffect(() => {
@@ -239,11 +299,40 @@ export const LocalTranscriber: React.FC = () => {
     if (pointA !== null) setLoopEnabled(true);
   };
 
-  const handleWaveformPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const seekFromWaveformPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (duration <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     controllerRef.current?.seek(ratio * duration);
+  };
+
+  const handleWaveformPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (duration <= 0) return;
+    draggingWaveformRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore in environments without pointer capture support
+    }
+    seekFromWaveformPointer(e);
+  };
+
+  const handleWaveformPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!draggingWaveformRef.current) return;
+    seekFromWaveformPointer(e);
+  };
+
+  const handleWaveformPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!draggingWaveformRef.current) return;
+    draggingWaveformRef.current = false;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
   };
 
   const handleSpeed = (r: number) => {
@@ -266,6 +355,59 @@ export const LocalTranscriber: React.FC = () => {
   };
 
   const scaleMidis = useMemo(() => getMajorScaleMidis(guessKey, 4), [guessKey]);
+
+  const savedDraftEntries = useMemo(
+    () =>
+      Object.entries(progress.transcriberNotes).sort((a, b) =>
+        (b[1].updatedAt || '').localeCompare(a[1].updatedAt || '')
+      ),
+    [progress.transcriberNotes]
+  );
+
+  const formatDraftTime = (iso: string) => {
+    if (!iso) return '未记录时间';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+  };
+
+  const handleCopyDraft = async (id: string) => {
+    const pad = progress.transcriberNotes[id];
+    if (!pad) return;
+    const text = formatScratchpadText(pad);
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedDraftId(id);
+      window.setTimeout(() => {
+        setCopiedDraftId((curr) => (curr === id ? null : curr));
+      }, 1800);
+    } catch {
+      // Do not show copied confirmation when clipboard write fails
+    }
+  };
+
+  const handleDeleteDraft = (id: string) => {
+    if (pendingSaveRef.current?.id === id) {
+      pendingSaveRef.current = null;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    }
+    if (trackId === id) {
+      suppressNextSaveRef.current = true;
+    }
+    if (expandedDraftId === id) {
+      setExpandedDraftId(null);
+    }
+    deleteTrackScratchpad(id);
+  };
 
   return (
     <div className="space-y-4">
@@ -330,8 +472,11 @@ export const LocalTranscriber: React.FC = () => {
                 ref={canvasRef}
                 width={640}
                 height={76}
-                onPointerDown={handleWaveformPointer}
-                className="instrument-surface h-[72px] w-full cursor-pointer rounded-xl border border-[#E3E7F0] bg-[#FAFBFD]"
+                onPointerDown={handleWaveformPointerDown}
+                onPointerMove={handleWaveformPointerMove}
+                onPointerUp={handleWaveformPointerUp}
+                onPointerCancel={handleWaveformPointerUp}
+                className="instrument-surface h-[72px] w-full cursor-pointer touch-none rounded-xl border border-[#E3E7F0] bg-[#FAFBFD]"
               />
             ) : (
               <input
@@ -590,6 +735,124 @@ export const LocalTranscriber: React.FC = () => {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Saved Track Drafts Collapsible Card (pure text metadata + bars only) */}
+      <div className="rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setSavedListOpen((v) => !v)}
+          aria-expanded={savedListOpen}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <div>
+            <h3 className="text-sm font-extrabold text-[#141923]">
+              已保存曲目草稿（{savedDraftEntries.length}）
+            </h3>
+            <p className="text-[11px] text-[#5A6475]">
+              纯文本和弦谱记录，无需重新导入音频即可随时查阅、复制或清理
+            </p>
+          </div>
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F5F6FA] text-[#5A6475]">
+            {savedListOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </span>
+        </button>
+
+        {savedListOpen && (
+          <div className="mt-3 space-y-2.5 border-t border-[#E3E7F0] pt-3">
+            {savedDraftEntries.length === 0 ? (
+              <p className="rounded-2xl bg-[#F5F6FA] px-3 py-4 text-center text-xs text-[#5A6475]">
+                暂无已保存曲目草稿。导入本地音频并记下和弦小节后会自动保存在这里。
+              </p>
+            ) : (
+              savedDraftEntries.map(([id, pad]) => {
+                const isExpanded = expandedDraftId === id;
+                const preview =
+                  pad.bars
+                    .slice(0, 8)
+                    .map((b) => b.chord || '-')
+                    .join(' | ') + (pad.bars.length > 8 ? ' ...' : '');
+                return (
+                  <div
+                    key={id}
+                    className="rounded-2xl border border-[#E3E7F0] bg-[#FAFBFD] p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-extrabold text-[#141923]">
+                          {pad.trackName}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#5A6475]">
+                          <span>{pad.keyId} 大调</span>
+                          <span>·</span>
+                          <span>{pad.bpm ? `${pad.bpm} BPM` : '未测速'}</span>
+                          <span>·</span>
+                          <span className="tabular-nums">{formatDraftTime(pad.updatedAt)}</span>
+                        </div>
+                        <div className="mt-1.5 truncate font-mono text-[11px] text-[#334155]">
+                          {preview || '（暂无小节）'}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedDraftId(isExpanded ? null : id)}
+                          className="rounded-lg border border-[#E3E7F0] bg-white px-2.5 py-1 text-[11px] font-bold text-[#141923] hover:border-[#CBD5E1]"
+                        >
+                          {isExpanded ? '收起' : '展开查看'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyDraft(id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#EFF4FF] px-2.5 py-1 text-[11px] font-bold text-[#2563EB] hover:bg-[#DBEAFE]"
+                        >
+                          {copiedDraftId === id ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              已复制
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              复制和弦谱
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDraft(id)}
+                          aria-label={`删除草稿 ${pad.trackName}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-white px-2 py-1 text-[11px] font-bold text-[#DC2626] hover:bg-[#FEF2F2]"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          删除
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-[#E3E7F0] pt-2.5 sm:grid-cols-4">
+                        {pad.bars.map((bar, barIdx) => (
+                          <div
+                            key={bar.id}
+                            className="rounded-xl border border-[#E3E7F0] bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            <div className="text-[10px] font-bold text-[#8E96A4]">小节 {barIdx + 1}</div>
+                            <div className="font-extrabold text-[#141923]">{bar.chord || '-'}</div>
+                            {bar.note && (
+                              <div className="mt-0.5 text-[11px] text-[#5A6475]">{bar.note}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

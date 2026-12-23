@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatNoteLabel, KeyId, midiToNoteName, normalizePc, NoteLabelMode } from '../../theory';
 import { audioEngine } from '../../audio/engine';
@@ -89,7 +89,12 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   const chordPcSet = useMemo(() => new Set(chordMidis.map(normalizePc)), [chordMidis]);
   const targetSet = useMemo(() => new Set(targetMidis), [targetMidis]);
 
-  const triggerDown = (midi: number) => {
+  const onNoteDownRef = useRef(onNoteDown);
+  const onNoteUpRef = useRef(onNoteUp);
+  onNoteDownRef.current = onNoteDown;
+  onNoteUpRef.current = onNoteUp;
+
+  const triggerDown = useCallback((midi: number) => {
     setPressed((prev) => {
       const next = new Set(prev);
       next.add(midi);
@@ -98,18 +103,18 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
     if (playSound) {
       audioEngine.playPiano(midi);
     }
-    onNoteDown?.(midi);
-  };
+    onNoteDownRef.current?.(midi);
+  }, [playSound]);
 
-  const triggerUp = (midi: number) => {
+  const triggerUp = useCallback((midi: number) => {
     setPressed((prev) => {
       if (!prev.has(midi)) return prev;
       const next = new Set(prev);
       next.delete(midi);
       return next;
     });
-    onNoteUp?.(midi);
-  };
+    onNoteUpRef.current?.(midi);
+  }, []);
 
   useEffect(() => {
     if (!enableQwerty) return;
@@ -134,7 +139,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  });
+  }, [enableQwerty, baseMidi, triggerDown, triggerUp]);
 
   const whiteCount = whiteKeys.length;
 

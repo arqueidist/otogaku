@@ -20,6 +20,7 @@ interface AppContextValue {
   recordArcadeScore: (modeKey: string, score: number, xpGain: number) => void;
   recordStaffAttempt: (bucketKey: string, isCorrect: boolean, sprintScore?: number) => void;
   saveTrackScratchpad: (trackId: string, pad: TrackScratchpad) => void;
+  deleteTrackScratchpad: (trackId: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
   exportCode: () => string;
   importCode: (code: string) => { ok: true } | { ok: false; error: string };
@@ -125,6 +126,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   }, []);
 
+  const deleteTrackScratchpad = useCallback((trackId: string) => {
+    setProgress((prev) => {
+      if (!(trackId in prev.transcriberNotes)) return prev;
+      const next = { ...prev.transcriberNotes };
+      delete next[trackId];
+      return {
+        ...prev,
+        transcriberNotes: next,
+      };
+    });
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<UserSettings>) => {
     setProgress((prev) => ({
       ...prev,
@@ -153,6 +166,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordArcadeScore,
       recordStaffAttempt,
       saveTrackScratchpad,
+      deleteTrackScratchpad,
       updateSettings,
       exportCode,
       importCode,
@@ -165,6 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordArcadeScore,
       recordStaffAttempt,
       saveTrackScratchpad,
+      deleteTrackScratchpad,
       updateSettings,
       exportCode,
       importCode,

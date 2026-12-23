@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Accidental,
   Formatter,
@@ -55,6 +55,26 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
   className = '',
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || typeof ResizeObserver === 'undefined') return;
+    let timer: number | null = null;
+    const observer = new ResizeObserver((entries) => {
+      const next = Math.round(entries[0]?.contentRect.width ?? host.clientWidth);
+      if (next <= 0) return;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setMeasuredWidth((prev) => (prev === next ? prev : next));
+      }, 100);
+    });
+    observer.observe(host);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -62,7 +82,7 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
     host.innerHTML = '';
 
     try {
-      const width = Math.max(260, Math.min(460, host.clientWidth || 320));
+      const width = Math.max(260, Math.min(460, measuredWidth || host.clientWidth || 320));
       const height = clef === 'grand' ? (compact ? 190 : 208) : compact ? 108 : 122;
 
       const renderer = new Renderer(host, Renderer.Backends.SVG);
@@ -139,7 +159,7 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
       // Safe fallback in headless/test DOM environments where SVG metrics may be absent
       host.innerHTML = `<div class="py-6 text-center text-xs text-[#5A6475]">五线谱视图 (${clef})</div>`;
     }
-  }, [clef, spellings, midis, bassMidis, keyId, preferFlats, bass8vb, highlightMidis, compact]);
+  }, [clef, spellings, midis, bassMidis, keyId, preferFlats, bass8vb, highlightMidis, compact, measuredWidth]);
 
   return (
     <div

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, Download, RefreshCw, Settings, Upload, X } from 'lucide-react';
 import { useAppStore } from '../store/AppContext';
 import { NoteLabelMode } from '../theory';
@@ -23,6 +23,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const [backupInput, setBackupInput] = useState('');
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -55,7 +64,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#141923]/45 p-0 sm:items-center sm:p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#141923]/45 p-0 sm:items-center sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -112,7 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
             <div>
               <div className="text-xs font-bold text-[#141923]">闯关自由探索解锁</div>
-              <div className="text-[11px] text-[#5A6475]">开启后可直接体验全部 5 章 20 关，不强制按顺序</div>
+              <div className="text-[11px] text-[#5A6475]">开启后可直接体验全部 8 章 32 关，不强制按顺序</div>
             </div>
             <input
               type="checkbox"

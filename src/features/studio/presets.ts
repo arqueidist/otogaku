@@ -176,3 +176,11 @@ export function formatSeconds(sec: number): string {
   const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+export function formatScratchpadText(pad: TrackScratchpad): string {
+  const meta = [`${pad.keyId} 大调`, pad.bpm ? `${pad.bpm} BPM` : null].filter(Boolean).join(' · ');
+  const barsText = pad.bars
+    .map((b, i) => `小节${i + 1}: ${b.chord || '-'}${b.note ? ` (${b.note})` : ''}`)
+    .join('\n');
+  return `${pad.trackName} (${meta})\n${barsText}`;
+}

@@ -55,6 +55,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
   const [isPlayingLoop, setIsPlayingLoop] = useState(false);
   const [bassSolo, setBassSolo] = useState(false);
   const [wrongList, setWrongList] = useState<ArcadeQuestion[]>([]);
+  const [isWrongRetry, setIsWrongRetry] = useState(false);
   const [finished, setFinished] = useState(false);
   const previewTimerRef = useRef<number | null>(null);
 
@@ -209,8 +210,10 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
     if (idx + 1 < questions.length) {
       setIdx((i) => i + 1);
     } else {
-      const xp = Math.max(20, Math.round(score / 15));
-      recordArcadeScore(`${mode}:${difficulty}`, score, xp);
+      if (!isWrongRetry) {
+        const xp = Math.max(20, Math.round(score / 15));
+        recordArcadeScore(`${mode}:${difficulty}`, score, xp);
+      }
       setFinished(true);
     }
   };
@@ -221,6 +224,19 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
     setScore(0);
     setCombo(0);
     setWrongList([]);
+    setIsWrongRetry(false);
+    setFinished(false);
+  };
+
+  const retryWrongOnly = () => {
+    if (wrongList.length === 0) return;
+    audioEngine.stopLoop();
+    setQuestions([...wrongList]);
+    setIdx(0);
+    setScore(0);
+    setCombo(0);
+    setWrongList([]);
+    setIsWrongRetry(true);
     setFinished(false);
   };
 
@@ -294,7 +310,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={onExit}
@@ -302,6 +318,15 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
           >
             返回大厅
           </button>
+          {wrongList.length > 0 && (
+            <button
+              type="button"
+              onClick={retryWrongOnly}
+              className="flex-1 rounded-2xl bg-[#141923] px-3 py-2.5 text-sm font-bold text-white hover:bg-[#2A3346]"
+            >
+              只练本局错题
+            </button>
+          )}
           <button
             type="button"
             onClick={restart}

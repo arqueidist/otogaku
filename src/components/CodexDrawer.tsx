@@ -31,8 +31,14 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, onClose, focusEn
     if (!open) {
       audioEngine.stopLoop();
       setPlayingId(null);
+      return;
     }
-  }, [open]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
 
   const unlockedSet = useMemo(() => new Set(progress.unlockedCodexIds), [progress.unlockedCodexIds]);
 
@@ -89,7 +95,12 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, onClose, focusEn
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#141923]/40 backdrop-blur-[2px]">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#141923]/40 backdrop-blur-[2px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="flex h-full w-full max-w-md flex-col bg-[#F5F6FA] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E3E7F0] bg-white px-4 py-3.5">
@@ -146,7 +157,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, onClose, focusEn
         <div className="flex-1 space-y-3 overflow-y-auto p-4 pb-safe">
           {filtered.map((entry) => {
             const unlocked = unlockedSet.has(entry.id);
-            const isExpanded = expandedId === entry.id || focusEntryId === entry.id;
+            const isExpanded = expandedId === entry.id;
             const isPlaying = playingId === entry.id;
 
             return (

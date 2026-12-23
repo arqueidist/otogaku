@@ -218,30 +218,48 @@ class OtoGakuAudioEngine {
     }
   }
 
+  private triggerPianoNow(midi: number | number[], duration: number, velocity: number): void {
+    if (!this.piano || this.muted) return;
+    const list = Array.isArray(midi) ? midi : [midi];
+    const names = list.map((m) => midiToNoteName(m));
+    const scaledVel = scaleChordVelocity(velocity, list.length);
+    try {
+      this.piano.triggerAttackRelease(names, duration, Tone.now() + 0.005, scaledVel);
+    } catch {
+      // Ignore overlapping voice contention safely
+    }
+  }
+
+  private triggerBassNow(midi: number, duration: number, velocity: number): void {
+    if (!this.bass || this.muted) return;
+    try {
+      this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now() + 0.005, velocity);
+    } catch {
+      // Ignore rapid mono re-trigger overlap safely
+    }
+  }
+
   playPiano(midi: number | number[], duration = 0.55, velocity = 0.72): void {
     if (this.muted) return;
+    if (this.isReady() && this.piano) {
+      this.triggerPianoNow(midi, duration, velocity);
+      return;
+    }
     void this.unlock().then((ok) => {
-      if (!ok || !this.piano || this.muted) return;
-      const list = Array.isArray(midi) ? midi : [midi];
-      const names = list.map((m) => midiToNoteName(m));
-      const scaledVel = scaleChordVelocity(velocity, list.length);
-      try {
-        this.piano.triggerAttackRelease(names, duration, Tone.now() + 0.015, scaledVel);
-      } catch {
-        // Ignore overlapping voice contention safely
-      }
+      if (!ok) return;
+      this.triggerPianoNow(midi, duration, velocity);
     });
   }
 
   playBass(midi: number, duration = 0.5, velocity = 0.82): void {
     if (this.muted) return;
+    if (this.isReady() && this.bass) {
+      this.triggerBassNow(midi, duration, velocity);
+      return;
+    }
     void this.unlock().then((ok) => {
-      if (!ok || !this.bass || this.muted) return;
-      try {
-        this.bass.triggerAttackRelease(midiToNoteName(midi), duration, Tone.now() + 0.015, velocity);
-      } catch {
-        // Ignore rapid mono re-trigger overlap safely
-      }
+      if (!ok) return;
+      this.triggerBassNow(midi, duration, velocity);
     });
   }
 

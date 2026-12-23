@@ -224,7 +224,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 aria-label="乐理图鉴"
               >
                 <BookOpen className="h-3.5 w-3.5 text-[#E63973]" />
-                <span className="hidden xs:inline sm:inline">图鉴</span>
+                <span className="hidden sm:inline">图鉴</span>
               </button>
 
               <button

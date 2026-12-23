@@ -29,7 +29,7 @@ import { PianoKeyboard } from '../../components/instruments/PianoKeyboard';
 import { BassFretboard } from '../../components/instruments/BassFretboard';
 import { useAppStore } from '../../store/AppContext';
 import { audioEngine } from '../../audio/engine';
-import { formatNoteLabel, getKeyInfo } from '../../theory';
+import { formatNoteLabel, getKeyInfo, getMajorScaleMidis } from '../../theory';
 
 export interface StaffTrainerProps {
   onOpenCodex: (codexId: string) => void;
@@ -57,23 +57,76 @@ export const StaffTrainer: React.FC<StaffTrainerProps> = props => {
 };
 
 function StaffDrill({interval}:{interval:boolean}) {
+  const { progress, recordStaffAttempt } = useAppStore();
   const kinds: DrillKind[] = interval ? ['interval'] : ['major','pitch','minor','pitch'];
   const [round,setRound] = useState(0);
   const [q,setQ] = useState(()=>generateDrill('treble',kinds[0]));
   const [picked,setPicked] = useState('');
+  const [streak,setStreak] = useState(0);
+
+  const bucketKey = `drill:${interval ? 'interval' : 'keysig'}:${q.clef}`;
+  const stat = progress.staffStats?.[bucketKey] ?? { attempts: 0, correct: 0, bestSprint: 0 };
+  const accuracyPct = stat.attempts > 0 ? Math.round((stat.correct / stat.attempts) * 100) : 0;
+
+  const playDrillAudio = (item = q) => {
+    if (progress.settings.silentMode) return;
+    if (item.midis.length === 2) {
+      const [low, high] = item.midis;
+      audioEngine.playSequence?.([
+        { midi: low, delayMs: 0, duration: 0.45, instrument: 'piano' },
+        { midi: high, delayMs: 360, duration: 0.45, instrument: 'piano' },
+        { midi: [low, high], delayMs: 760, duration: 0.8, instrument: 'piano' },
+      ]);
+    } else if (item.midis.length === 1) {
+      audioEngine.playPiano?.(item.midis[0], 0.65);
+    } else {
+      const scale = getMajorScaleMidis(item.keyId, 4);
+      const triad = item.answer.endsWith('m')
+        ? [scale[5] - 12, scale[0], scale[2]]
+        : [scale[0], scale[2], scale[4]];
+      audioEngine.playPiano?.(triad, 0.75);
+    }
+  };
+
   function next(clef: 'treble'|'bass', n:number) {
     setRound(n);
     setPicked('');
     setQ(generateDrill(clef,kinds[n%kinds.length]));
   }
+
+  function handlePick(choice: string) {
+    if (picked) return;
+    const ok = choice === q.answer;
+    setPicked(choice);
+    setStreak((prev) => (ok ? prev + 1 : 0));
+    recordStaffAttempt?.(bucketKey, ok);
+    playDrillAudio(q);
+  }
+
   return <section className="theory-lab rounded-2xl bg-white p-4">
-    <div className="lab-row">{(['treble','bass'] as const).map(c=>
-      <button key={c} aria-pressed={q.clef===c} onClick={()=>next(c,round)}>{c==='bass'?'贝斯低音谱':'高音谱'}</button>)}</div>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
+      <div className="lab-row">{(['treble','bass'] as const).map(c=>
+        <button key={c} aria-pressed={q.clef===c} onClick={()=>next(c,round)}>{c==='bass'?'贝斯低音谱':'高音谱'}</button>)}</div>
+      <div className="flex items-center gap-2 text-[#5A6475]">
+        <span>历史正确率 <strong className="text-[#141923]">{accuracyPct}%</strong>{stat.attempts > 0 ? ` (${stat.correct}/${stat.attempts})` : ''}</span>
+        {streak > 0 && <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#059669]">连对 {streak}</span>}
+        {!progress.settings.silentMode && (
+          <button
+            type="button"
+            onClick={() => playDrillAudio(q)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#E3E7F0] bg-[#F5F6FA] px-2 py-1 text-[11px] text-[#141923]"
+          >
+            <Volume2 className="h-3.5 w-3.5 text-[#E63973]" />
+            听音
+          </button>
+        )}
+      </div>
+    </div>
     <h4>{q.prompt}</h4>
     <StaffDisplay clef={q.clef} midis={q.midis} spellings={q.spellings} keyId={q.keyId} bass8vb={false}/>
     {interval && <p>线到线、间到间看三、五、七度。线到间或间到线看二、四、六、八度。再数半音定性质。</p>}
     <div className="lab-row">{q.choices.map(s=><button key={s} disabled={!!picked}
-      aria-pressed={picked===s} onClick={()=>setPicked(s)}>{s}</button>)}</div>
+      aria-pressed={picked===s} onClick={()=>handlePick(s)}>{s}</button>)}</div>
     {picked && <><div role="status" className="lab-card">
       <strong>{picked===q.answer?'答对了':'正确答案'} · {q.answer}</strong><p>{q.explanation}</p>
     </div><button onClick={()=>next(q.clef,round+1)}>下一题</button></>}
