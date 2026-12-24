@@ -1,37 +1,67 @@
-import { PracticePanel } from './PracticePanel';
-import { freeLabs } from '../../data/practice';
-import React, { useState } from 'react';
-import { BookMarked, CheckCircle2, ChevronRight, Clock, VolumeX } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BookMarked, CheckCircle2, ChevronRight, Clock, Search, VolumeX } from 'lucide-react';
 import { COURSE_ARTICLES } from '../../data/courses';
+import { freeLabs } from '../../data/practice';
 import { useAppStore } from '../../store/AppContext';
 import { CourseReader } from './CourseReader';
+import { PracticePanel } from './PracticePanel';
 
 export interface CourseHubProps {
+  selectedCourseId?: string | null;
+  onSelectCourse?: (courseId: string | null) => void;
   onJumpLesson?: (lessonId: string) => void;
 }
 
 const LEVELS = ['全部', '绝对零基础', '乐器与识谱', '和声与日系套路', '编配与扒谱实战'] as const;
 
-export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
+export const CourseHub: React.FC<CourseHubProps> = ({
+  selectedCourseId: controlledCourseId,
+  onSelectCourse,
+  onJumpLesson,
+}) => {
   const { progress } = useAppStore();
-  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [localCourseId, setLocalCourseId] = useState<string | null>(controlledCourseId ?? null);
   const [levelFilter, setLevelFilter] = useState<(typeof LEVELS)[number]>('全部');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyUnread, setOnlyUnread] = useState(false);
 
-  if (selectedCourseId) {
+  const activeCourseId = controlledCourseId !== undefined ? controlledCourseId : localCourseId;
+
+  const selectCourse = (id: string | null) => {
+    if (onSelectCourse) {
+      onSelectCourse(id);
+    } else {
+      setLocalCourseId(id);
+    }
+  };
+
+  const readSet = useMemo(() => new Set(progress.readCourseIds), [progress.readCourseIds]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return COURSE_ARTICLES.filter((c) => {
+      if (levelFilter !== '全部' && c.level !== levelFilter) return false;
+      if (onlyUnread && readSet.has(c.id)) return false;
+      if (!q) return true;
+      if (c.title.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)) return true;
+      return c.sections.some(
+        (sec) =>
+          sec.heading.toLowerCase().includes(q) ||
+          sec.paragraphs.some((p) => p.toLowerCase().includes(q))
+      );
+    });
+  }, [levelFilter, onlyUnread, readSet, searchQuery]);
+
+  if (activeCourseId) {
     return (
       <CourseReader
-        courseId={selectedCourseId}
-        onBack={() => setSelectedCourseId(null)}
-        onSelectCourse={(id) => setSelectedCourseId(id)}
+        courseId={activeCourseId}
+        onBack={() => selectCourse(null)}
+        onSelectCourse={(id) => selectCourse(id)}
         onJumpLesson={onJumpLesson}
       />
     );
   }
-
-  const readSet = new Set(progress.readCourseIds);
-  const filtered = COURSE_ARTICLES.filter(
-    (c) => levelFilter === '全部' || c.level === levelFilter
-  );
 
   const nextUnread = COURSE_ARTICLES.find((c) => !readSet.has(c.id)) ?? COURSE_ARTICLES[0];
 
@@ -54,7 +84,7 @@ export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
           </div>
           <button
             type="button"
-            onClick={() => setSelectedCourseId(nextUnread.id)}
+            onClick={() => selectCourse(nextUnread.id)}
             className="shrink-0 rounded-2xl bg-[#141923] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#2A3346]"
           >
             {readSet.size === 0 ? '从第 1 课开读' : `续读第 ${nextUnread.number} 课`}
@@ -71,6 +101,33 @@ export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
           <span className="text-xs font-bold text-[#5A6475] tabular-nums">
             已读 {readSet.size} / {COURSE_ARTICLES.length}
           </span>
+        </div>
+
+        {/* Search + Filter strip */}
+        <div className="mt-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8E96A4]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索课程：五度圈、转位、七和弦、贝斯指板..."
+              aria-label="搜索乐理课程"
+              className="w-full rounded-xl border border-[#E3E7F0] bg-[#F5F6FA] py-2 pr-3 pl-9 text-xs font-medium text-[#141923] placeholder:text-[#8E96A4] focus:border-[#2563EB] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            aria-pressed={onlyUnread}
+            onClick={() => setOnlyUnread((v) => !v)}
+            className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              onlyUnread
+                ? 'bg-[#2563EB] text-white'
+                : 'border border-[#E3E7F0] bg-white text-[#5A6475] hover:bg-[#F5F6FA]'
+            }`}
+          >
+            仅看未读
+          </button>
         </div>
 
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5">
@@ -90,57 +147,76 @@ export const CourseHub: React.FC<CourseHubProps> = ({ onJumpLesson }) => {
           ))}
         </div>
       </section>
-      <PracticePanel title="🧪 自由乐理实验室" prompts={freeLabs}/>
+
+      <PracticePanel title="🧪 自由乐理实验室" prompts={freeLabs} />
 
       {/* Course Cards */}
       <div className="space-y-2.5">
-        {filtered.map((course) => {
-          const isRead = readSet.has(course.id);
-          const badgeTone =
-            course.level === '绝对零基础'
-              ? 'bg-[#ECFDF5] text-[#059669]'
-              : course.level === '乐器与识谱'
-                ? 'bg-[#EFF4FF] text-[#2563EB]'
-                : course.level === '和声与日系套路'
-                  ? 'bg-[#FDF2F6] text-[#E63973]'
-                  : 'bg-[#FFFBEB] text-[#B45309]';
-
-          return (
+        {filtered.length === 0 ? (
+          <div className="rounded-3xl border border-[#E3E7F0] bg-white p-6 text-center">
+            <p className="text-sm font-bold text-[#141923]">没有找到匹配的课程</p>
+            <p className="mt-1 text-xs text-[#5A6475]">可以试试更短的关键词，或重置筛选条件</p>
             <button
-              key={course.id}
               type="button"
-              onClick={() => setSelectedCourseId(course.id)}
-              className="flex w-full items-center justify-between gap-3 rounded-3xl border border-[#E3E7F0] bg-white p-4 text-left shadow-2xs transition hover:border-[#2563EB] hover:shadow-sm active:scale-[0.99]"
+              onClick={() => {
+                setLevelFilter('全部');
+                setSearchQuery('');
+                setOnlyUnread(false);
+              }}
+              className="mt-3 rounded-xl bg-[#141923] px-4 py-2 text-xs font-bold text-white"
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
-                    第 {course.number} 课 · {course.level}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#8E96A4]">
-                    <Clock className="h-3 w-3" />
-                    {course.readMinutes}分钟
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#64748B]">
-                    <VolumeX className="h-3 w-3" />
-                    静音可读
-                  </span>
-                </div>
-                <h2 className="mt-1.5 text-sm font-extrabold text-[#141923] sm:text-base">
-                  {course.title}
-                </h2>
-                <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#5A6475]">
-                  {course.subtitle}
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1">
-                {isRead && <CheckCircle2 className="h-5 w-5 text-[#10B981]" />}
-                <ChevronRight className="h-5 w-5 text-[#9CA3AF]" />
-              </div>
+              查看全部课程
             </button>
-          );
-        })}
+          </div>
+        ) : (
+          filtered.map((course) => {
+            const isRead = readSet.has(course.id);
+            const badgeTone =
+              course.level === '绝对零基础'
+                ? 'bg-[#ECFDF5] text-[#059669]'
+                : course.level === '乐器与识谱'
+                  ? 'bg-[#EFF4FF] text-[#2563EB]'
+                  : course.level === '和声与日系套路'
+                    ? 'bg-[#FDF2F6] text-[#E63973]'
+                    : 'bg-[#FFFBEB] text-[#B45309]';
+
+            return (
+              <button
+                key={course.id}
+                type="button"
+                onClick={() => selectCourse(course.id)}
+                className="flex w-full items-center justify-between gap-3 rounded-3xl border border-[#E3E7F0] bg-white p-4 text-left shadow-2xs transition hover:border-[#2563EB] hover:shadow-sm active:scale-[0.99]"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
+                      第 {course.number} 课 · {course.level}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#8E96A4]">
+                      <Clock className="h-3 w-3" />
+                      {course.readMinutes}分钟
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#64748B]">
+                      <VolumeX className="h-3 w-3" />
+                      静音可读
+                    </span>
+                  </div>
+                  <h2 className="mt-1.5 text-sm font-extrabold text-[#141923] sm:text-base">
+                    {course.title}
+                  </h2>
+                  <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#5A6475]">
+                    {course.subtitle}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {isRead && <CheckCircle2 className="h-5 w-5 text-[#10B981]" />}
+                  <ChevronRight className="h-5 w-5 text-[#9CA3AF]" />
+                </div>
+              </button>
+            );
+          })
+        )}
       </div>
     </div>
   );

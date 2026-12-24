@@ -3,17 +3,29 @@ import { AudioWaveform, Sliders } from 'lucide-react';
 import { JamSandbox } from './JamSandbox';
 import { LocalTranscriber } from './LocalTranscriber';
 import { audioEngine } from '../../audio/engine';
+import { StudioSubTab } from '../../utils/hashRoute';
 
 export interface StudioViewProps {
+  subTab?: StudioSubTab;
+  onSubTabChange?: (next: StudioSubTab) => void;
   onOpenCodex: (codexId: string) => void;
 }
 
-export const StudioView: React.FC<StudioViewProps> = ({ onOpenCodex }) => {
-  const [subTab, setSubTab] = useState<'jam' | 'transcriber'>('jam');
+export const StudioView: React.FC<StudioViewProps> = ({
+  subTab: controlledSubTab,
+  onSubTabChange,
+  onOpenCodex,
+}) => {
+  const [localSubTab, setLocalSubTab] = useState<StudioSubTab>(controlledSubTab ?? 'jam');
+  const activeSubTab = controlledSubTab ?? localSubTab;
 
-  const switchSubTab = (next: 'jam' | 'transcriber') => {
+  const switchSubTab = (next: StudioSubTab) => {
     audioEngine.stopLoop();
-    setSubTab(next);
+    if (onSubTabChange) {
+      onSubTabChange(next);
+    } else {
+      setLocalSubTab(next);
+    }
   };
 
   return (
@@ -21,9 +33,10 @@ export const StudioView: React.FC<StudioViewProps> = ({ onOpenCodex }) => {
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#E3E7F0] bg-white p-1.5 shadow-2xs">
         <button
           type="button"
+          aria-pressed={activeSubTab === 'jam'}
           onClick={() => switchSubTab('jam')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
-            subTab === 'jam'
+            activeSubTab === 'jam'
               ? 'bg-[#141923] text-white shadow-xs'
               : 'text-[#5A6475] hover:bg-[#F5F6FA]'
           }`}
@@ -33,9 +46,10 @@ export const StudioView: React.FC<StudioViewProps> = ({ onOpenCodex }) => {
         </button>
         <button
           type="button"
+          aria-pressed={activeSubTab === 'transcriber'}
           onClick={() => switchSubTab('transcriber')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
-            subTab === 'transcriber'
+            activeSubTab === 'transcriber'
               ? 'bg-[#141923] text-white shadow-xs'
               : 'text-[#5A6475] hover:bg-[#F5F6FA]'
           }`}
@@ -45,7 +59,7 @@ export const StudioView: React.FC<StudioViewProps> = ({ onOpenCodex }) => {
         </button>
       </div>
 
-      {subTab === 'jam' ? <JamSandbox onOpenCodex={onOpenCodex} /> : <LocalTranscriber />}
+      {activeSubTab === 'jam' ? <JamSandbox onOpenCodex={onOpenCodex} /> : <LocalTranscriber />}
     </div>
   );
 };

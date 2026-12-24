@@ -163,13 +163,13 @@ export const StaffDisplay: React.FC<StaffDisplayProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-[#E3E7F0] bg-white px-2 py-1.5 shadow-xs ${className}`}
+      className={`staff-paper rounded-2xl border border-[#E3E7F0] px-2.5 py-2 shadow-xs ${className}`}
     >
       {caption && (
-        <div className="mb-0.5 flex items-center justify-between px-2 text-[11px] font-medium text-[#5A6475]">
+        <div className="mb-0.5 flex items-center justify-between px-2 text-[11px] font-medium text-[#525E75]">
           <span>{caption}</span>
           {bass8vb && clef !== 'treble' && (
-            <span className="rounded bg-[#EFF4FF] px-1.5 py-0.5 text-[10px] text-[#2563EB]">
+            <span className="rounded bg-[#EFF4FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
               贝斯低音谱 8vb 记谱
             </span>
           )}

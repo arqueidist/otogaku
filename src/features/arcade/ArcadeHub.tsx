@@ -50,15 +50,29 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({ onOpenCodex }) => {
     return true;
   });
 
+  const playedModesAtDiff = ARCADE_MODES.filter(
+    (m) => (progress.arcadeHighScores[`${m.id}:${difficulty}`] ?? 0) > 0
+  ).length;
+  const totalScoreAtDiff = ARCADE_MODES.reduce(
+    (sum, m) => sum + (progress.arcadeHighScores[`${m.id}:${difficulty}`] ?? 0),
+    0
+  );
+
   return (
     <div className="space-y-4">
       <div className="rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-2xs sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-lg font-extrabold text-[#141923]">街机练耳 & 静音脑力区</h1>
             <p className="mt-0.5 text-xs text-[#5A6475]">
               每局 8 题约 2 分钟，有耳机刷听音练耳，没耳机切「🔇 静音可刷」一样天天涨功力。
             </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-[#FFFBEB] px-3 py-1.5 text-xs font-bold text-[#9A5B06] tabular-nums">
+            <Trophy className="h-3.5 w-3.5 text-[#D98A16]" />
+            <span>
+              本难度已破 {playedModesAtDiff}/{ARCADE_MODES.length} · 总分 {totalScoreAtDiff}
+            </span>
           </div>
         </div>
 

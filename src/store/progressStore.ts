@@ -1,4 +1,5 @@
 import { KeyId, NoteLabelMode } from '../theory';
+import { isThemePreference, ThemePreference } from '../utils/theme';
 
 export interface LessonResult {
   stars: 1 | 2 | 3;
@@ -24,6 +25,9 @@ export interface UserSettings {
   freeUnlock: boolean;
   bassFlipView: boolean;
   silentMode: boolean;
+  theme?: ThemePreference;
+  masterVolume?: number;
+  showQwertyHints?: boolean;
 }
 
 export interface ProgressState {
@@ -59,6 +63,9 @@ export function createDefaultProgress(): ProgressState {
       freeUnlock: false,
       bassFlipView: false,
       silentMode: false,
+      theme: 'system',
+      masterVolume: 0.85,
+      showQwertyHints: true,
     },
   };
 }
@@ -169,6 +176,15 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
       typeof rawSettings.bassFlipView === 'boolean' ? rawSettings.bassFlipView : def.settings.bassFlipView,
     silentMode:
       typeof rawSettings.silentMode === 'boolean' ? rawSettings.silentMode : def.settings.silentMode,
+    theme: isThemePreference(rawSettings.theme) ? rawSettings.theme : def.settings.theme,
+    masterVolume:
+      typeof rawSettings.masterVolume === 'number' && Number.isFinite(rawSettings.masterVolume)
+        ? Math.max(0, Math.min(1, rawSettings.masterVolume))
+        : def.settings.masterVolume,
+    showQwertyHints:
+      typeof rawSettings.showQwertyHints === 'boolean'
+        ? rawSettings.showQwertyHints
+        : def.settings.showQwertyHints,
   };
 
   return {

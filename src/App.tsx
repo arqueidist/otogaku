@@ -1,10 +1,17 @@
-import React, { Component, Suspense, lazy, useEffect, useState } from 'react';
+import React, { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppProvider } from './store/AppContext';
 import { AppShell, MainTab } from './components/AppShell';
 import { CodexDrawer } from './components/CodexDrawer';
 import { QuestMap } from './features/quest/QuestMap';
 import { LessonRunner } from './features/quest/LessonRunner';
 import { audioEngine } from './audio/engine';
+import {
+  AppRoute,
+  isSameRoute,
+  parseHashRoute,
+  serializeHashRoute,
+  StudioSubTab,
+} from './utils/hashRoute';
 
 const CourseHub = lazy(() =>
   import('./features/learn/CourseHub').then((m) => ({ default: m.CourseHub }))
@@ -20,8 +27,18 @@ const StudioView = lazy(() =>
 );
 
 const TabLoadingFallback: React.FC = () => (
-  <div className="flex min-h-[240px] items-center justify-center text-sm text-slate-500" role="status">
-    正在加载模块…
+  <div
+    className="space-y-3 rounded-3xl border border-[#E3E7F0] bg-white p-5 shadow-2xs"
+    role="status"
+    aria-label="正在加载模块"
+  >
+    <div className="h-5 w-40 animate-pulse rounded-lg bg-[#E3E7F0]" />
+    <div className="h-3.5 w-64 animate-pulse rounded-lg bg-[#F0F2F7]" />
+    <div className="grid grid-cols-2 gap-3 pt-2">
+      <div className="h-24 animate-pulse rounded-2xl bg-[#F5F6FA]" />
+      <div className="h-24 animate-pulse rounded-2xl bg-[#F5F6FA]" />
+    </div>
+    <p className="sr-only">正在加载模块…</p>
   </div>
 );
 
@@ -45,25 +62,25 @@ class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorBoundary
     if (this.state.hasError) {
       return (
         <div
-          className="mx-auto my-8 max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"
+          className="mx-auto my-8 max-w-md rounded-2xl border border-[#E3E7F0] bg-white p-6 text-center shadow-sm"
           role="alert"
         >
-          <p className="text-base font-semibold text-slate-800">模块加载失败</p>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="text-base font-semibold text-[#141923]">模块加载失败</p>
+          <p className="mt-2 text-sm text-[#5A6475]">
             可能是版本刚更新或当前网络不稳定，刷新页面即可恢复离线缓存。
           </p>
           <div className="mt-4 flex justify-center gap-3">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              className="rounded-xl bg-[#E63973] px-4 py-2 text-sm font-medium text-white hover:bg-[#D12862]"
             >
               刷新页面
             </button>
             <button
               type="button"
               onClick={this.props.onReturnHome}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-[#E3E7F0] px-4 py-2 text-sm font-medium text-[#141923] hover:bg-[#F5F6FA]"
             >
               返回闯关
             </button>
@@ -76,11 +93,41 @@ class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorBoundary
 }
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<MainTab>('quest');
-  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? parseHashRoute(window.location.hash) : parseHashRoute('')
+  );
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [codexOpen, setCodexOpen] = useState(false);
   const [codexFocusId, setCodexFocusId] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+
+  const navigate = useCallback((next: AppRoute) => {
+    audioEngine.stopLoop();
+    if (isSameRoute(routeRef.current, next)) return;
+    routeRef.current = next;
+    setRoute(next);
+    if (typeof window !== 'undefined') {
+      const serialized = serializeHashRoute(next);
+      if (window.location.hash !== serialized) {
+        window.location.hash = serialized;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      setRoute((prev) => {
+        if (isSameRoute(prev, parsed)) return prev;
+        audioEngine.stopLoop();
+        return parsed;
+      });
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   useEffect(() => {
     const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
@@ -94,10 +141,56 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        e.preventDefault();
+        audioEngine.stopLoop();
+        setCodexFocusId(null);
+        setCodexOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   const handleTabChange = (tab: MainTab) => {
-    audioEngine.stopLoop();
-    setActiveLessonId(null);
-    setActiveTab(tab);
+    navigate({
+      tab,
+      lessonId: null,
+      courseId: null,
+      studioSubTab: tab === 'studio' ? route.studioSubTab : 'jam',
+    });
+  };
+
+  const handleSelectLesson = (lessonId: string | null) => {
+    navigate({
+      tab: 'quest',
+      lessonId,
+      courseId: null,
+      studioSubTab: 'jam',
+    });
+  };
+
+  const handleSelectCourse = (courseId: string | null) => {
+    navigate({
+      tab: 'learn',
+      lessonId: null,
+      courseId,
+      studioSubTab: 'jam',
+    });
+  };
+
+  const handleStudioSubTabChange = (studioSubTab: StudioSubTab) => {
+    navigate({
+      tab: 'studio',
+      lessonId: null,
+      courseId: null,
+      studioSubTab,
+    });
   };
 
   const openCodex = (entryId?: string) => {
@@ -105,6 +198,8 @@ export const App: React.FC = () => {
     setCodexFocusId(entryId ?? null);
     setCodexOpen(true);
   };
+
+  const activeTab = route.tab;
 
   return (
     <AppProvider>
@@ -114,16 +209,17 @@ export const App: React.FC = () => {
         onOpenCodex={() => openCodex()}
       >
         {activeTab === 'quest' &&
-          (activeLessonId ? (
+          (route.lessonId ? (
             <LessonRunner
-              lessonId={activeLessonId}
-              onExit={() => setActiveLessonId(null)}
+              lessonId={route.lessonId}
+              onExit={() => handleSelectLesson(null)}
               onOpenCodex={(id) => openCodex(id)}
             />
           ) : (
             <QuestMap
-              onSelectLesson={(id) => setActiveLessonId(id)}
+              onSelectLesson={(id) => handleSelectLesson(id)}
               onQuickJump={(tab) => handleTabChange(tab)}
+              onOpenCodex={() => openCodex()}
             />
           ))}
 
@@ -132,11 +228,9 @@ export const App: React.FC = () => {
             <Suspense fallback={<TabLoadingFallback />}>
               {activeTab === 'learn' && (
                 <CourseHub
-                  onJumpLesson={(lessonId) => {
-                    audioEngine.stopLoop();
-                    setActiveTab('quest');
-                    setActiveLessonId(lessonId);
-                  }}
+                  selectedCourseId={route.courseId}
+                  onSelectCourse={handleSelectCourse}
+                  onJumpLesson={(lessonId) => handleSelectLesson(lessonId)}
                 />
               )}
 
@@ -144,7 +238,13 @@ export const App: React.FC = () => {
 
               {activeTab === 'staff' && <StaffTrainer onOpenCodex={(id) => openCodex(id)} />}
 
-              {activeTab === 'studio' && <StudioView onOpenCodex={(id) => openCodex(id)} />}
+              {activeTab === 'studio' && (
+                <StudioView
+                  subTab={route.studioSubTab}
+                  onSubTabChange={handleStudioSubTabChange}
+                  onOpenCodex={(id) => openCodex(id)}
+                />
+              )}
             </Suspense>
           </TabErrorBoundary>
         )}

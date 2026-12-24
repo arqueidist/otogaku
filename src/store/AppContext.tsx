@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { audioEngine } from '../audio/engine';
 import {
+  applyThemeToDocument,
+  persistThemePreference,
+  readStoredThemePreference,
+  THEME_STORAGE_KEY,
+  ThemePreference,
+} from '../utils/theme';
+import {
   exportBackupCode,
   getTodayIso,
   importBackupCode,
@@ -29,12 +36,61 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
+  const [progress, setProgress] = useState<ProgressState>(() => {
+    const loaded = loadProgress();
+    const storedTheme = readStoredThemePreference();
+    const effectiveTheme: ThemePreference =
+      storedTheme !== 'system' ? storedTheme : (loaded.settings.theme ?? 'system');
+    return {
+      ...loaded,
+      settings: {
+        ...loaded.settings,
+        theme: effectiveTheme,
+      },
+    };
+  });
   const isFirstMount = useRef(true);
 
   useEffect(() => {
     audioEngine.setMuted(progress.settings.silentMode);
   }, [progress.settings.silentMode]);
+
+  useEffect(() => {
+    audioEngine.setMasterVolume?.(progress.settings.masterVolume ?? 0.85);
+  }, [progress.settings.masterVolume]);
+
+  useEffect(() => {
+    const pref: ThemePreference = progress.settings.theme ?? 'system';
+    applyThemeToDocument(pref);
+    persistThemePreference(pref);
+
+    if (typeof window === 'undefined') return;
+    const mq = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+
+    const handleSystemChange = () => {
+      if (pref === 'system') {
+        applyThemeToDocument('system');
+      }
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_STORAGE_KEY) return;
+      const next = readStoredThemePreference();
+      setProgress((prev) =>
+        (prev.settings.theme ?? 'system') === next
+          ? prev
+          : { ...prev, settings: { ...prev.settings, theme: next } }
+      );
+    };
+
+    mq?.addEventListener?.('change', handleSystemChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      mq?.removeEventListener?.('change', handleSystemChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [progress.settings.theme]);
 
   useEffect(() => {
     if (isFirstMount.current) {

@@ -3,7 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F5F6FA" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F3F5FA" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('otogaku_color_scheme');
+          var scheme = pref === 'light' || pref === 'dark' ? pref : 'light dark';
+          var csMeta = document.querySelector('meta[name="color-scheme"]');
+          if (csMeta) csMeta.content = scheme;
+          var isDark = pref === 'dark' || (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.themePref = pref === 'light' || pref === 'dark' ? pref : 'system';
+          document.documentElement.dataset.resolvedTheme = isDark ? 'dark' : 'light';
+          var tcMeta = document.querySelector('meta[name="theme-color"]');
+          if (tcMeta) tcMeta.content = isDark ? '#0D111A' : '#F3F5FA';
+        } catch (e) {}
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
@@ -11,7 +27,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>OtoGaku 音学工坊 — 钢琴与贝斯扒谱乐理</title>
   </head>
-  <body class="bg-[#F5F6FA] text-[#141923] antialiased selection:bg-[#E63973]/20">
+  <body class="bg-[var(--studio-bg)] text-[var(--studio-ink)] antialiased selection:bg-[#E63973]/25">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -45,15 +45,31 @@ import { generateDrill, DrillKind } from './staffQuiz';
 import '../learn/labs.css';
 
 const drills = ['四级阶梯', '调号速读与按调识谱', '五线谱音程辨识'];
-export const StaffTrainer: React.FC<StaffTrainerProps> = props => {
-  const [mode,setMode] = useState(0);
-  return <div className="space-y-3">
-    <div className="theory-lab"><div className="lab-row">
-      {drills.map((name,i)=><button key={name} aria-pressed={mode===i} onClick={()=>setMode(i)}>{name}</button>)}
-    </div></div>
-    {mode===0 && <Ladder {...props}/>}
-    {mode!==0 && <StaffDrill key={mode} interval={mode===2}/>}
-  </div>;
+export const StaffTrainer: React.FC<StaffTrainerProps> = (props) => {
+  const [mode, setMode] = useState(0);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E3E7F0] bg-white p-1.5 shadow-2xs">
+        {drills.map((name, i) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={mode === i}
+            onClick={() => setMode(i)}
+            className={`rounded-xl px-2 py-2.5 text-xs font-extrabold transition ${
+              mode === i
+                ? 'bg-[#141923] text-white shadow-xs'
+                : 'text-[#5A6475] hover:bg-[#F5F6FA]'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {mode === 0 && <Ladder {...props} />}
+      {mode !== 0 && <StaffDrill key={mode} interval={mode === 2} />}
+    </div>
+  );
 };
 
 function StaffDrill({interval}:{interval:boolean}) {
@@ -103,34 +119,115 @@ function StaffDrill({interval}:{interval:boolean}) {
     playDrillAudio(q);
   }
 
-  return <section className="theory-lab rounded-2xl bg-white p-4">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
-      <div className="lab-row">{(['treble','bass'] as const).map(c=>
-        <button key={c} aria-pressed={q.clef===c} onClick={()=>next(c,round)}>{c==='bass'?'贝斯低音谱':'高音谱'}</button>)}</div>
-      <div className="flex items-center gap-2 text-[#5A6475]">
-        <span>历史正确率 <strong className="text-[#141923]">{accuracyPct}%</strong>{stat.attempts > 0 ? ` (${stat.correct}/${stat.attempts})` : ''}</span>
-        {streak > 0 && <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#059669]">连对 {streak}</span>}
-        {!progress.settings.silentMode && (
+  return (
+    <section className="space-y-3.5 rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-2xs sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
+        <div className="inline-flex rounded-xl bg-[#F5F6FA] p-1">
+          {(['treble', 'bass'] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={q.clef === c}
+              onClick={() => next(c, round)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                q.clef === c
+                  ? 'bg-[#141923] text-white shadow-2xs'
+                  : 'text-[#5A6475] hover:text-[#141923]'
+              }`}
+            >
+              {c === 'bass' ? '贝斯低音谱' : '高音谱'}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 text-[#5A6475]">
+          <span>
+            历史正确率 <strong className="text-[#141923]">{accuracyPct}%</strong>
+            {stat.attempts > 0 ? ` (${stat.correct}/${stat.attempts})` : ''}
+          </span>
+          {streak > 0 && (
+            <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#059669]">连对 {streak}</span>
+          )}
+          {!progress.settings.silentMode && (
+            <button
+              type="button"
+              onClick={() => playDrillAudio(q)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E3E7F0] bg-[#F5F6FA] px-2.5 py-1 text-[11px] text-[#141923]"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-[#E63973]" />
+              听音
+            </button>
+          )}
+        </div>
+      </div>
+
+      <h4 className="text-base font-extrabold text-[#141923]">{q.prompt}</h4>
+
+      <StaffDisplay
+        clef={q.clef}
+        midis={q.midis}
+        spellings={q.spellings}
+        keyId={q.keyId}
+        bass8vb={false}
+      />
+
+      {interval && (
+        <p className="rounded-xl bg-[#F5F6FA] px-3 py-2 text-xs leading-relaxed text-[#5A6475]">
+          线到线、间到间看三、五、七度。线到间或间到线看二、四、六、八度。再数半音定性质。
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {q.choices.map((s) => {
+          const isPicked = picked === s;
+          const isRight = s === q.answer;
+          return (
+            <button
+              key={s}
+              type="button"
+              disabled={!!picked}
+              aria-pressed={isPicked}
+              onClick={() => handlePick(s)}
+              className={`min-h-11 rounded-xl border-2 px-3 py-2 text-sm font-extrabold transition ${
+                picked && isRight
+                  ? 'border-[#10B981] bg-[#ECFDF5] text-[#065F46]'
+                  : isPicked && !isRight
+                    ? 'border-[#EF4444] bg-[#FEF2F2] text-[#991B1B]'
+                    : 'border-[#E3E7F0] bg-white text-[#141923] hover:border-[#E63973] disabled:opacity-60'
+              }`}
+            >
+              {s}
+            </button>
+          );
+        })}
+      </div>
+
+      {picked && (
+        <div className="space-y-2.5">
+          <div
+            role="status"
+            className={`rounded-2xl p-3.5 text-xs leading-relaxed ${
+              picked === q.answer
+                ? 'bg-[#ECFDF5] text-[#065F46]'
+                : 'bg-[#FEF2F2] text-[#991B1B]'
+            }`}
+          >
+            <strong className="text-sm font-extrabold">
+              {picked === q.answer ? '答对了' : '正确答案'} · {q.answer}
+            </strong>
+            <p className="mt-1">{q.explanation}</p>
+          </div>
           <button
             type="button"
-            onClick={() => playDrillAudio(q)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#E3E7F0] bg-[#F5F6FA] px-2 py-1 text-[11px] text-[#141923]"
+            onClick={() => next(q.clef, round + 1)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#141923] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3346]"
           >
-            <Volume2 className="h-3.5 w-3.5 text-[#E63973]" />
-            听音
+            <Play className="h-3.5 w-3.5 fill-current" />
+            下一题
           </button>
-        )}
-      </div>
-    </div>
-    <h4>{q.prompt}</h4>
-    <StaffDisplay clef={q.clef} midis={q.midis} spellings={q.spellings} keyId={q.keyId} bass8vb={false}/>
-    {interval && <p>线到线、间到间看三、五、七度。线到间或间到线看二、四、六、八度。再数半音定性质。</p>}
-    <div className="lab-row">{q.choices.map(s=><button key={s} disabled={!!picked}
-      aria-pressed={picked===s} onClick={()=>handlePick(s)}>{s}</button>)}</div>
-    {picked && <><div role="status" className="lab-card">
-      <strong>{picked===q.answer?'答对了':'正确答案'} · {q.answer}</strong><p>{q.explanation}</p>
-    </div><button onClick={()=>next(q.clef,round+1)}>下一题</button></>}
-  </section>;
+        </div>
+      )}
+    </section>
+  );
 }
 
 const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {

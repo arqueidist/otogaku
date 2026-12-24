@@ -1,8 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Download, RefreshCw, Settings, Upload, X } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  Keyboard,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Settings,
+  Sun,
+  Upload,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { useAppStore } from '../store/AppContext';
 import { NoteLabelMode } from '../theory';
 import { forceRefreshAppCache } from '../utils/cacheRefresh';
+import { getSystemTheme, ThemePreference } from '../utils/theme';
+import { audioEngine } from '../audio/engine';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -35,6 +50,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
 
   if (!open) return null;
 
+  const currentTheme: ThemePreference = progress.settings.theme ?? 'system';
+  const systemTheme = getSystemTheme();
+  const masterVolume = progress.settings.masterVolume ?? 0.85;
+  const showQwertyHints = progress.settings.showQwertyHints ?? true;
+
+  const THEME_OPTIONS: Array<{
+    id: ThemePreference;
+    label: string;
+    desc: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    {
+      id: 'system',
+      label: '跟随系统',
+      desc: systemTheme === 'dark' ? '当前深色' : '当前浅色',
+      icon: Monitor,
+    },
+    { id: 'light', label: '浅色谱纸', desc: '日间清爽', icon: Sun },
+    { id: 'dark', label: '护眼深色', desc: '夜间练琴', icon: Moon },
+  ];
+
   const handleCopy = async () => {
     const code = exportCode();
     try {
@@ -63,18 +99,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
     await forceRefreshAppCache();
   };
 
+  const handleVolumeChange = (pct: number) => {
+    const nextVol = Math.max(0, Math.min(1, pct / 100));
+    updateSettings({ masterVolume: nextVol });
+    audioEngine.setMasterVolume?.(nextVol);
+  };
+
+  const handleTestTone = () => {
+    if (progress.settings.silentMode) return;
+    audioEngine.playPiano?.([60, 64, 67], 0.45, 0.65);
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#141923]/45 p-0 sm:items-center sm:p-4"
+      className="modal-overlay fixed inset-0 z-50 flex items-end justify-center bg-[#0A0F1A]/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
+        className="modal-panel max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[#E3E7F0] bg-white p-5 shadow-2xl sm:rounded-3xl"
+      >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-[#141923]" />
-            <h2 className="text-base font-bold text-[#141923]">排练室设置与存档</h2>
+            <h2 id="settings-modal-title" className="text-base font-bold text-[#141923]">
+              排练室设置与存档
+            </h2>
           </div>
           <button
             type="button"
@@ -84,6 +138,70 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
           >
             <X className="h-5 w-5" />
           </button>
+        </div>
+
+        {/* Appearance Theme */}
+        <div className="mb-5">
+          <p className="mb-2 text-xs font-bold text-[#5A6475]">外观主题（五线谱保持护眼谱纸清晰度）</p>
+          <div className="grid grid-cols-3 gap-2">
+            {THEME_OPTIONS.map((opt) => {
+              const Icon = opt.icon;
+              const selected = currentTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateSettings({ theme: opt.id })}
+                  className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
+                    selected
+                      ? 'border-[#E63973] bg-[#FDF2F6]'
+                      : 'border-[#E3E7F0] bg-white hover:bg-[#F5F6FA]'
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${selected ? 'text-[#E63973]' : 'text-[#5A6475]'}`} />
+                  <div className="mt-1.5 text-xs font-bold text-[#141923]">{opt.label}</div>
+                  <div className="text-[10px] text-[#5A6475]">{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Master Volume */}
+        <div className="mb-5 rounded-2xl border border-[#E3E7F0] bg-[#F5F6FA] p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141923]">
+              <Volume2 className="h-4 w-4 text-[#E63973]" />
+              合成器主音量
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#5A6475] tabular-nums">
+                {Math.round(masterVolume * 100)}%
+              </span>
+              <button
+                type="button"
+                disabled={progress.settings.silentMode}
+                onClick={handleTestTone}
+                className="rounded-lg border border-[#E3E7F0] bg-white px-2 py-0.5 text-[11px] font-bold text-[#141923] hover:border-[#E63973] disabled:opacity-45"
+              >
+                试听
+              </button>
+            </div>
+          </div>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            step={5}
+            value={Math.round(masterVolume * 100)}
+            onChange={(e) => handleVolumeChange(Number(e.target.value))}
+            aria-label="合成器主音量"
+            className="w-full accent-[#E63973]"
+          />
+          {progress.settings.silentMode && (
+            <p className="mt-1 text-[11px] text-[#5A6475]">当前处于静音模式，恢复声音后即按此音量发声。</p>
+          )}
         </div>
 
         {/* Label mode */}
@@ -112,14 +230,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
         <div className="mb-5 space-y-2.5">
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
             <div>
-              <div className="text-xs font-bold text-[#141923]">🔇 静音通勤学习模式</div>
+              <div className="text-xs font-bold text-[#141923]">静音通勤学习模式</div>
               <div className="text-[11px] text-[#5A6475]">彻底关闭全站发声，坐地铁/没带耳机也能安心刷题</div>
             </div>
             <input
               type="checkbox"
               checked={progress.settings.silentMode}
               onChange={(e) => updateSettings({ silentMode: e.target.checked })}
-              className="h-4 w-4 accent-[#1E293B]"
+              className="h-4 w-4 accent-[#E63973]"
             />
           </label>
 
@@ -148,6 +266,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               className="h-4 w-4 accent-[#2563EB]"
             />
           </label>
+
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E3E7F0] p-3">
+            <div>
+              <div className="text-xs font-bold text-[#141923]">钢琴键盘显示电脑键帽提示</div>
+              <div className="text-[11px] text-[#5A6475]">桌面端工坊钢琴上标注 A-L / W-O 键位，键盘直接弹奏</div>
+            </div>
+            <input
+              type="checkbox"
+              checked={showQwertyHints}
+              onChange={(e) => updateSettings({ showQwertyHints: e.target.checked })}
+              className="h-4 w-4 accent-[#D98A16]"
+            />
+          </label>
+        </div>
+
+        {/* Desktop Shortcuts quick reference */}
+        <div className="mb-5 rounded-2xl border border-[#E3E7F0] bg-[#FAFBFD] p-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#141923]">
+            <Keyboard className="h-3.5 w-3.5 text-[#5A6475]" />
+            桌面快捷操作
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[#5A6475]">
+            <div><kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">Ctrl+K</kbd> 乐理图鉴</div>
+            <div><kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">Space</kbd> 播放/暂停</div>
+            <div><kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">[</kbd> / <kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">]</kbd> 扒谱设 A/B 点</div>
+            <div><kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">←</kbd> / <kbd className="rounded border border-[#E3E7F0] bg-white px-1 py-0.5 font-mono text-[10px]">→</kbd> 进退 2 秒</div>
+          </div>
         </div>
 
         {/* Backup / Restore */}
@@ -203,7 +348,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             type="button"
             disabled={refreshing}
             onClick={() => void handleForceRefresh()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#FDF2F6] px-3 py-2 text-xs font-bold text-[#E63973] ring-1 ring-[#F9C6D8] hover:bg-[#FCE7F3] disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#FDF2F6] px-3 py-2 text-xs font-bold text-[#E63973] ring-1 ring-[#F9C6D8] hover:opacity-90 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? '刷新中...' : '强制刷新'}

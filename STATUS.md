@@ -1,21 +1,18 @@
 # OtoGaku（音学工坊）项目进度
-最后更新 2026-12-23 · Antigravity
+最后更新 2026-12-24 · Antigravity
 
 ## 当前阶段
-- 功能 Wave 1–5 已上线 `main`（15 篇长课、6 大乐理实验室、35 条图鉴、10 个 Arcade 玩法、8 章 32 关、五线谱专项、10 套 Studio 预设）。
-- 优化 Wave 1–3（P0/P1/P2）已在本地工作区落地并回归通过，**待用户确认后统一提交**。
+- Wave 1–5 业务内容与优化 Wave 1–3 已合入 `main`（`6dd4a4d`）。
+- **Wave 4 功能与页面全面升级**已提交并推送至 `origin/main`（触发 GitHub Pages 自动部署）。
 
-## 优化 Wave 1–3 改动摘要
-- Wave 1（P0）：路由级懒加载（`React.lazy` + `Suspense` + `TabErrorBoundary`）、构建期 `precache-manifest.json` 原子预缓存（`public/sw.js`）与标准 PNG PWA 图标补齐。
-- Wave 2（P1）：补全无障碍/关闭交互（`CodexDrawer`、`SettingsModal`）、`FretboardMap` 弦序同步、`StaffTrainer` 专项统计与音频反馈、`LocalTranscriber` 波形拖拽与自动保存刷新保护（`wave2P1.test.tsx`）。
-- Wave 3（P2）：
-  - 扒谱台底部新增「已保存曲目草稿」折叠卡片，支持纯文本展开查看、一键复制和弦谱及删除单条草稿（`AppContext.tsx`、`presets.ts`、`LocalTranscriber.tsx`）。
-  - Arcade 结算页新增「只练本局错题」针对性复练入口（`ArcadeGameSession.tsx`）。
-  - `App.tsx` 监听已有 controller 场景下的 `controllerchange`，弹出非阻塞新版本刷新提示条。
-  - 同步 `README.md`、`STATUS.md` 并补充 `src/__tests__/wave3P2.test.tsx`。
+## Wave 4 功能与页面升级摘要
+- **深色护眼主题 & 样式统一**：新增三态主题引擎（跟随系统 / 浅色谱纸 / 护眼深色，`index.html` 防闪烁 + `src/utils/theme.ts` + `color-scheme` 语义变量），五线谱采用护眼谱纸隔离，统一 `StaffTrainer`、`PracticePanel` 与 `labs.css` 视觉质感。
+- **Hash 路由与全局交互**：接入 `#quest` / `#quest/lesson/:id` / `#learn/course/:id` / `#arcade` / `#staff` / `#studio/:tab` 路由（支持浏览器返回与刷新保持）；新增 `Ctrl/Cmd+K` 全局唤起图鉴、合成器主音量滑块（`audioEngine.setMasterVolume`）、无障碍弹窗语义与焦点环。
+- **闯关与课堂体验**：`QuestMap` 新增 4 项学习概览条、关卡筛选（待通关/静音可刷/Boss）与章节折叠；`CourseHub` 新增实时全文搜索与仅看未读；`CourseReader` 新增粘性阅读进度条、小节快速目录及上一课/下一课导航。
+- **乐器与工坊实战**：`PianoKeyboard` 桌面端支持 QWERTY 键帽提示；`JamSandbox` 新增实时 4 拍节奏灯、Space 播停、一键复制进行与恢复模板；`LocalTranscriber` 新增快捷键、复制当前草稿与历史草稿「载入编辑」。
 
 ## 本地验证
-- `npm test`、`npm run typecheck`、`npm run build` 全部通过（无类型错误、无构建告警）。
+- `npm test`（22 个文件 112 项全通过）、`npm run typecheck`、`npm run build` 全部通过。
 
 ## 下一步
-- 本地工作区修改待用户审查后 `git commit` / `push`；推送后在手机真机抽查 PWA 更新提示与离线回访。
+- 在桌面与手机端抽查线上 GitHub Pages 更新提示、护眼深色模式、Hash 路由与工坊快捷操作。

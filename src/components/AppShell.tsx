@@ -5,9 +5,11 @@ import {
   Compass,
   Flame,
   Gamepad2,
+  Moon,
   Music,
   Settings,
   Sliders,
+  Sun,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import { useAppStore } from '../store/AppContext';
 import { getRankTitle } from '../store/progressStore';
 import { audioEngine } from '../audio/engine';
 import { SettingsModal } from './SettingsModal';
+import { computeQuickToggleTheme, resolveTheme } from '../utils/theme';
 
 export type MainTab = 'quest' | 'learn' | 'arcade' | 'staff' | 'studio';
 
@@ -49,6 +52,10 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const rank = getRankTitle(progress.xp);
   const isSilent = progress.settings.silentMode;
+  const themePref = progress.settings.theme ?? 'system';
+  const resolvedTheme = resolveTheme(themePref);
+  const completedLessonsCount = Object.keys(progress.completedLessons).length;
+  const readCoursesCount = progress.readCourseIds.length;
 
   const handleToggleSilent = () => {
     const nextSilent = !isSilent;
@@ -71,12 +78,18 @@ export const AppShell: React.FC<AppShellProps> = ({
     });
   };
 
+  const handleQuickThemeToggle = () => {
+    updateSettings({ theme: computeQuickToggleTheme(themePref) });
+  };
+
+  const activeNav = NAV_ITEMS.find((n) => n.id === activeTab);
+
   return (
-    <div className="min-h-screen bg-[#F5F6FA] text-[#141923] md:flex">
+    <div className="min-h-screen bg-[var(--studio-bg)] text-[var(--studio-ink)] md:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#E3E7F0] bg-white p-4 md:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-1">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#141923] text-white shadow-sm">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E3E7F0] bg-white p-4 md:sticky md:top-0 md:flex md:h-screen">
+        <div className="mb-6 flex items-center gap-3 px-1">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#141923] text-white shadow-sm ring-1 ring-white/10">
             <Music className="h-5 w-5 text-[#F472B6]" />
           </div>
           <div>
@@ -93,6 +106,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(item.id)}
                 className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition ${
                   active
@@ -101,7 +115,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? 'text-[#F472B6]' : 'text-[#5A6475]'}`} />
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold leading-tight">{item.label}</div>
                   <div className={`text-[11px] ${active ? 'text-[#CBD5E1]' : 'text-[#8E96A4]'}`}>
                     {item.sub}
@@ -112,7 +126,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           })}
         </nav>
 
-        <div className="mt-4 space-y-2 border-t border-[#E3E7F0] pt-4">
+        <div className="mt-4 space-y-2.5 border-t border-[#E3E7F0] pt-4">
           <div className="rounded-2xl bg-[#F5F6FA] p-3">
             <div className="flex items-center justify-between text-xs font-bold">
               <span>Lv.{rank.level} {rank.title}</span>
@@ -124,14 +138,23 @@ export const AppShell: React.FC<AppShellProps> = ({
                 style={{ width: `${rank.progressPct}%` }}
               />
             </div>
+            <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-[#5A6475] tabular-nums">
+              <span>闯关 {completedLessonsCount}/32</span>
+              <span>课堂 {readCoursesCount}/15</span>
+            </div>
           </div>
           <button
             type="button"
             onClick={onOpenCodex}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E3E7F0] bg-white py-2 text-xs font-bold text-[#141923] hover:border-[#E63973] hover:text-[#E63973]"
+            className="flex w-full items-center justify-between rounded-xl border border-[#E3E7F0] bg-white px-3 py-2 text-xs font-bold text-[#141923] hover:border-[#E63973] hover:text-[#E63973]"
           >
-            <BookOpen className="h-4 w-4 text-[#E63973]" />
-            打开人话乐理图鉴
+            <span className="inline-flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-[#E63973]" />
+              人话乐理图鉴
+            </span>
+            <kbd className="rounded border border-[#E3E7F0] bg-[#F5F6FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#5A6475]">
+              Ctrl K
+            </kbd>
           </button>
         </div>
       </aside>
@@ -139,7 +162,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main Column */}
       <div className="flex min-h-screen flex-1 flex-col">
         {/* Top Status Bar */}
-        <header className="sticky top-0 z-30 border-b border-[#E3E7F0] bg-white/95 backdrop-blur-sm">
+        <header className="sticky top-0 z-30 border-b border-[#E3E7F0] bg-white/95 backdrop-blur-md">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5">
             <div className="flex items-center gap-2 md:hidden">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#141923] text-white">
@@ -153,13 +176,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             </div>
 
-            <div className="hidden items-center gap-2 md:flex">
-              <span className="text-sm font-bold text-[#141923]">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.label}
-              </span>
-              <span className="text-xs text-[#8E96A4]">
-                {NAV_ITEMS.find((n) => n.id === activeTab)?.sub}
-              </span>
+            <div className="hidden items-baseline gap-2 md:flex">
+              <span className="text-sm font-extrabold text-[#141923]">{activeNav?.label}</span>
+              <span className="text-xs text-[#8E96A4]">{activeNav?.sub}</span>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
@@ -188,7 +207,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     <button
                       type="button"
                       onClick={handleToggleSilent}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#059669] hover:bg-[#D1FAE5]"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#059669] hover:opacity-90"
                       title="点击切换为静音学习模式"
                     >
                       <Volume2 className="h-3.5 w-3.5" />
@@ -216,6 +235,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <Flame className="h-3.5 w-3.5 fill-[#F97316] text-[#F97316]" />
                 {progress.streakDays}
               </div>
+
+              <button
+                type="button"
+                onClick={handleQuickThemeToggle}
+                className="rounded-full border border-[#E3E7F0] bg-white p-1.5 text-[#5A6475] hover:bg-[#F5F6FA] hover:text-[#141923]"
+                aria-label={resolvedTheme === 'dark' ? '切换浅色外观' : '切换护眼深色外观'}
+                title={resolvedTheme === 'dark' ? '切换为浅色模式' : '切换为护眼深色模式'}
+              >
+                {resolvedTheme === 'dark' ? (
+                  <Sun className="h-4 w-4 text-[#FBBF24]" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </button>
 
               <button
                 type="button"
@@ -257,6 +290,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => onTabChange(item.id)}
                   className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition ${
                     active ? 'text-[#E63973]' : 'text-[#5A6475]'

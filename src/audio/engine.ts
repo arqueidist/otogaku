@@ -28,6 +28,7 @@ export interface LoopOptions {
     activePiano: number[],
     activeBass: number
   ) => void;
+  onBeatChange?: (barIndex: number, beatIndex: number) => void;
   onComplete?: () => void;
 }
 
@@ -56,6 +57,8 @@ class OtoGakuAudioEngine {
   private initialized = false;
   private ready = false;
   private muted = false;
+  private masterVolume = 0.85;
+  private masterGain: Tone.Gain | null = null;
   private readyListeners = new Set<(ready: boolean) => void>();
   private stopListeners = new Set<() => void>();
   private stateChangeBound = false;
@@ -76,6 +79,7 @@ class OtoGakuAudioEngine {
   private loopRepeat = true;
   private loopStep = 0;
   private loopOnBarChange?: LoopOptions['onBarChange'];
+  private loopOnBeatChange?: LoopOptions['onBeatChange'];
   private loopOnComplete?: LoopOptions['onComplete'];
   private sequenceTimers: number[] = [];
 
@@ -83,7 +87,8 @@ class OtoGakuAudioEngine {
     if (this.initialized) return;
     this.initialized = true;
 
-    const masterLimiter = new Tone.Limiter(-4).toDestination();
+    this.masterGain = new Tone.Gain(this.masterVolume).toDestination();
+    const masterLimiter = new Tone.Limiter(-4).connect(this.masterGain);
     const masterComp = new Tone.Compressor({
       threshold: -18,
       ratio: 2.5,
@@ -188,6 +193,22 @@ class OtoGakuAudioEngine {
     this.muted = muted;
     if (muted) {
       this.stopLoop();
+    }
+  }
+
+  getMasterVolume(): number {
+    return this.masterVolume;
+  }
+
+  setMasterVolume(volume: number): void {
+    const safe = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.85;
+    this.masterVolume = safe;
+    if (this.masterGain) {
+      try {
+        this.masterGain.gain.value = safe;
+      } catch {
+        // Ignore in headless/test environments
+      }
     }
   }
 
@@ -307,6 +328,7 @@ class OtoGakuAudioEngine {
     this.loopRepeat = opts.loop ?? true;
     this.loopStep = 0;
     this.loopOnBarChange = opts.onBarChange;
+    this.loopOnBeatChange = opts.onBeatChange;
     this.loopOnComplete = opts.onComplete;
 
     const transport = Tone.getTransport();
@@ -333,6 +355,13 @@ class OtoGakuAudioEngine {
       if (stepInBar === 0 && this.loopOnBarChange) {
         Tone.getDraw().schedule(() => {
           this.loopOnBarChange?.(barIndex, bar.chord, bar.chord.pianoMidis, bar.chord.bassMidi);
+        }, time);
+      }
+
+      if (stepInBar % 4 === 0 && this.loopOnBeatChange) {
+        const beatIndex = Math.floor(stepInBar / 4);
+        Tone.getDraw().schedule(() => {
+          this.loopOnBeatChange?.(barIndex, beatIndex);
         }, time);
       }
 

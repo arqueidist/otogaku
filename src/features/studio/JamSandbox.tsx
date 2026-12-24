@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Eye, EyeOff, Play, Square } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BookOpen, Check, Copy, Eye, EyeOff, Play, RotateCcw, Square } from 'lucide-react';
 import { functionBadge, EDITABLE_CHORD_TOKENS, JAM_PRESETS, JamPreset } from './presets';
 import {
   exploreMode,
@@ -32,7 +32,9 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeBarIdx, setActiveBarIdx] = useState(-1);
+  const [activeBeatIdx, setActiveBeatIdx] = useState(-1);
   const [editingBarIdx, setEditingBarIdx] = useState<number | null>(null);
+  const [copiedProg, setCopiedProg] = useState(false);
   const [mobileInstrument, setMobileInstrument] = useState<'piano' | 'bass'>('piano');
   const [showStaff, setShowStaff] = useState(true);
 
@@ -49,6 +51,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
     const unsubStop = audioEngine.subscribeLoopStop(() => {
       setIsPlaying(false);
       setActiveBarIdx(-1);
+      setActiveBeatIdx(-1);
     });
     return () => {
       unsubStop();
@@ -56,8 +59,14 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
     };
   }, []);
 
+  const isModifiedFromPreset = useMemo(() => {
+    if (bars.length !== preset.bars.length) return true;
+    return bars.some((b, i) => b !== preset.bars[i]);
+  }, [bars, preset.bars]);
+
   const applyPreset = (p: JamPreset) => {
     setActiveBarIdx(-1);
+    setActiveBeatIdx(-1);
     setLivePianoMidis([]);
     setLiveBassMidi(null);
     setPreset(p);
@@ -76,11 +85,12 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
     }
   };
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     if (isPlaying) {
       audioEngine.stopLoop();
       setIsPlaying(false);
       setActiveBarIdx(-1);
+      setActiveBeatIdx(-1);
       return;
     }
     setIsPlaying(true);
@@ -95,7 +105,35 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
         setLivePianoMidis(pianoMidis);
         setLiveBassMidi(bassMidi);
       },
+      onBeatChange: (_barIdx, beatIdx) => {
+        setActiveBeatIdx(beatIdx);
+      },
     });
+  }, [bars, bpm, isPlaying, keyId, stems, style]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+      e.preventDefault();
+      togglePlay();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [togglePlay]);
+
+  const handleCopyProgression = async () => {
+    const line = resolvedBars.map((c) => `${c.token}(${c.symbol})`).join(' | ');
+    const text = `${preset.title} (${keyId}${preset.minor ? ' 和声小调' : ' 大调'} · ${bpm} BPM)\n${line}`;
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedProg(true);
+      window.setTimeout(() => setCopiedProg(false), 1800);
+    } catch {
+      // Ignore clipboard permission denial
+    }
   };
 
   const handleKeyChange = (nextKey: KeyId) => {
@@ -231,6 +269,28 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
             <span className="w-7 text-right">{bpm}</span>
           </div>
 
+          {/* 4-Beat live indicator */}
+          <div
+            className="inline-flex items-center gap-1 rounded-xl border border-[#E3E7F0] bg-white px-2.5 py-1.5"
+            aria-label="四拍节拍指示"
+          >
+            {[0, 1, 2, 3].map((beat) => {
+              const lit = isPlaying && activeBeatIdx === beat;
+              return (
+                <span
+                  key={beat}
+                  className={`h-2.5 w-2.5 rounded-full transition ${
+                    lit
+                      ? beat === 0
+                        ? 'scale-110 bg-[#E63973]'
+                        : 'scale-110 bg-[#D98A16]'
+                      : 'bg-[#E3E7F0]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
           <div className="ml-auto flex items-center gap-1">
             {(['piano', 'bass', 'drums'] as const).map((s) => (
               <button
@@ -246,6 +306,36 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
                 {s === 'piano' ? '钢琴' : s === 'bass' ? '贝斯' : '鼓组'}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Progression action bar */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="text-[#5A6475]">点击下方任意小节可替换和弦级数 · 桌面按 Space 播/停</span>
+          <div className="flex items-center gap-1.5">
+            {isModifiedFromPreset && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = [...preset.bars];
+                  setBars(next);
+                  setEditingBarIdx(null);
+                  if (isPlaying) audioEngine.updateLoopOptions({ bars: next, keyId, style });
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E3E7F0] bg-white px-2 py-1 font-bold text-[#5A6475] hover:text-[#141923]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                恢复模板
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopyProgression()}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#EFF4FF] px-2.5 py-1 font-bold text-[#2563EB] hover:opacity-90"
+            >
+              {copiedProg ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {copiedProg ? '已复制进行' : '复制和弦进行'}
+            </button>
           </div>
         </div>
 
@@ -371,6 +461,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
               octaves={1}
               keyId={keyId}
               enableQwerty={true}
+              showQwertyHints={progress.settings.showQwertyHints ?? true}
               labelMode={progress.settings.noteLabelMode}
               activeMidis={livePianoMidis}
               chordMidis={currentChord.pianoMidis}

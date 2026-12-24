@@ -15,6 +15,7 @@ export interface PianoKeyboardProps {
   keyId?: KeyId;
   playSound?: boolean;
   enableQwerty?: boolean;
+  showQwertyHints?: boolean;
   onNoteDown?: (midi: number) => void;
   onNoteUp?: (midi: number) => void;
   className?: string;
@@ -47,6 +48,10 @@ const QWERTY_OFFSETS: Record<string, number> = {
   l: 14,
 };
 
+const OFFSET_TO_QWERTY: Record<number, string> = Object.fromEntries(
+  Object.entries(QWERTY_OFFSETS).map(([k, v]) => [v, k.toUpperCase()])
+);
+
 export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   startOctave = 4,
   octaves = 1,
@@ -59,6 +64,7 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   keyId = 'C',
   playSound = true,
   enableQwerty = false,
+  showQwertyHints = true,
   onNoteDown,
   onNoteUp,
   className = '',
@@ -147,9 +153,16 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
     <div className={`w-full ${className}`}>
       {allowOctaveShift && (
         <div className="mb-2 flex items-center justify-between px-0.5 text-xs text-[#5A6475]">
-          <span className="font-medium tabular-nums">
-            钢琴键盘 · {midiToNoteName(whiteKeys[0])} – {midiToNoteName(whiteKeys[whiteKeys.length - 1])}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-medium tabular-nums">
+              钢琴键盘 · {midiToNoteName(whiteKeys[0])} – {midiToNoteName(whiteKeys[whiteKeys.length - 1])}
+            </span>
+            {enableQwerty && showQwertyHints && (
+              <span className="hidden rounded-md border border-[#E3E7F0] bg-[#F5F6FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#5A6475] md:inline">
+                键盘 A–L 可直弹
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -191,6 +204,12 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
 
           const blackOffset = idx < whiteCount - 1 ? BLACK_AFTER_WHITE[pc] : undefined;
           const blackMidi = blackOffset !== undefined ? midi + 1 : null;
+          const whiteKeyCap =
+            enableQwerty && showQwertyHints ? OFFSET_TO_QWERTY[midi - baseMidi] : undefined;
+          const blackKeyCap =
+            enableQwerty && showQwertyHints && blackMidi !== null
+              ? OFFSET_TO_QWERTY[blackMidi - baseMidi]
+              : undefined;
 
           return (
             <div key={midi} className="relative flex-1 min-w-[32px] sm:min-w-[38px]">
@@ -214,6 +233,14 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                         : 'bg-white hover:bg-[#FAFBFD]'
                 }`}
               >
+                {whiteKeyCap && (
+                  <span
+                    aria-hidden="true"
+                    className="mb-auto mt-1.5 hidden rounded border border-[#D6DCE8] bg-[#F5F6FA] px-1 py-0.2 text-[9px] font-bold text-[#64748B] md:inline-block"
+                  >
+                    {whiteKeyCap}
+                  </span>
+                )}
                 {isTarget && (
                   <span className="mb-1 h-2.5 w-2.5 rounded-full bg-[#10B981]" aria-hidden="true" />
                 )}
@@ -281,6 +308,14 @@ export const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                           : 'bg-[#1D2432] text-[#CBD5E1] hover:bg-[#2A3346]'
                   }`}
                 >
+                  {blackKeyCap && (
+                    <span
+                      aria-hidden="true"
+                      className="mb-auto mt-1 hidden rounded bg-white/15 px-1 text-[8px] font-bold text-[#E2E8F0] md:inline-block"
+                    >
+                      {blackKeyCap}
+                    </span>
+                  )}
                   {scalePcSet.has(normalizePc(blackMidi)) && !targetSet.has(blackMidi) && (
                     <span className="mb-0.5 h-1.5 w-1.5 rounded-full bg-[#60A5FA]" aria-hidden="true" />
                   )}

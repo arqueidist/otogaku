@@ -1,24 +1,150 @@
 @import "tailwindcss";
 
 :root {
-  --studio-bg: #F5F6FA;
-  --studio-surface: #FFFFFF;
-  --studio-border: #E3E7F0;
-  --studio-ink: #141923;
-  --studio-muted: #5A6475;
+  color-scheme: light dark;
+
+  --studio-bg-light: #F3F5FA;
+  --studio-bg-dark: #0D111A;
+  --studio-surface-light: #FFFFFF;
+  --studio-surface-dark: #151C2A;
+  --studio-surface-soft-light: #F7F9FD;
+  --studio-surface-soft-dark: #1C2538;
+  --studio-border-light: #DFE5F0;
+  --studio-border-dark: #263248;
+  --studio-border-strong-light: #C6D0E2;
+  --studio-border-strong-dark: #374763;
+  --studio-ink-light: #121826;
+  --studio-ink-dark: #F1F5F9;
+  --studio-muted-light: #525E75;
+  --studio-muted-dark: #94A3B8;
+  --studio-subtle-light: #7B869B;
+  --studio-subtle-dark: #7C8CA6;
+
+  --studio-bg: var(--studio-bg-light);
+  --studio-surface: var(--studio-surface-light);
+  --studio-surface-soft: var(--studio-surface-soft-light);
+  --studio-border: var(--studio-border-light);
+  --studio-border-strong: var(--studio-border-strong-light);
+  --studio-ink: var(--studio-ink-light);
+  --studio-muted: var(--studio-muted-light);
+  --studio-subtle: var(--studio-subtle-light);
+
   --accent-idol: #E63973;
   --accent-bass: #2563EB;
   --accent-piano: #D98A16;
   --accent-emerald: #10B981;
   --fretboard-wood: #2C1D1B;
   --fretboard-inlay: #E9DEC9;
+
+  --scrollbar-track: #E8ECF4;
+  --scrollbar-thumb: #94A3B8;
+
+  @media (prefers-color-scheme: dark) {
+    --studio-bg: var(--studio-bg-dark);
+    --studio-surface: var(--studio-surface-dark);
+    --studio-surface-soft: var(--studio-surface-soft-dark);
+    --studio-border: var(--studio-border-dark);
+    --studio-border-strong: var(--studio-border-strong-dark);
+    --studio-ink: var(--studio-ink-dark);
+    --studio-muted: var(--studio-muted-dark);
+    --studio-subtle: var(--studio-subtle-dark);
+    --scrollbar-track: #151C2A;
+    --scrollbar-thumb: #475569;
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --studio-bg: light-dark(var(--studio-bg-light), var(--studio-bg-dark));
+    --studio-surface: light-dark(var(--studio-surface-light), var(--studio-surface-dark));
+    --studio-surface-soft: light-dark(var(--studio-surface-soft-light), var(--studio-surface-soft-dark));
+    --studio-border: light-dark(var(--studio-border-light), var(--studio-border-dark));
+    --studio-border-strong: light-dark(var(--studio-border-strong-light), var(--studio-border-strong-dark));
+    --studio-ink: light-dark(var(--studio-ink-light), var(--studio-ink-dark));
+    --studio-muted: light-dark(var(--studio-muted-light), var(--studio-muted-dark));
+    --studio-subtle: light-dark(var(--studio-subtle-light), var(--studio-subtle-dark));
+    --scrollbar-track: light-dark(#E8ECF4, #151C2A);
+    --scrollbar-thumb: light-dark(#94A3B8, #475569);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--accent-idol);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Explicit override fallback for browsers without :has() or light-dark() */
+:root[data-resolved-theme="dark"] {
+  color-scheme: dark;
+  --studio-bg: var(--studio-bg-dark);
+  --studio-surface: var(--studio-surface-dark);
+  --studio-surface-soft: var(--studio-surface-soft-dark);
+  --studio-border: var(--studio-border-dark);
+  --studio-border-strong: var(--studio-border-strong-dark);
+  --studio-ink: var(--studio-ink-dark);
+  --studio-muted: var(--studio-muted-dark);
+  --studio-subtle: var(--studio-subtle-dark);
+  --scrollbar-track: #151C2A;
+  --scrollbar-thumb: #475569;
+}
+
+:root[data-resolved-theme="light"] {
+  color-scheme: light;
+  --studio-bg: var(--studio-bg-light);
+  --studio-surface: var(--studio-surface-light);
+  --studio-surface-soft: var(--studio-surface-soft-light);
+  --studio-border: var(--studio-border-light);
+  --studio-border-strong: var(--studio-border-strong-light);
+  --studio-ink: var(--studio-ink-light);
+  --studio-muted: var(--studio-muted-light);
+  --studio-subtle: var(--studio-subtle-light);
+  --scrollbar-track: #E8ECF4;
+  --scrollbar-thumb: #94A3B8;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
 }
 
 @layer base {
   html, body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'Noto Sans JP', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    background-color: var(--studio-bg);
+    color: var(--studio-ink);
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-idol);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -29,10 +155,170 @@
   -webkit-touch-callout: none;
 }
 
+.staff-paper {
+  color-scheme: light;
+  background-color: #FAFBFE;
+  border-color: var(--studio-border);
+}
+
+:root[data-resolved-theme="dark"] .staff-paper {
+  background-color: #F4F6FB;
+  border-color: #374763;
+  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.45);
+}
+
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.modal-overlay {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.modal-panel {
+  overscroll-behavior: contain;
+}
+
+/* ============================================================================
+   Night Rehearsal Dark Theme Surface & Typography Adaptation
+   Remaps utility-styled light surfaces across all feature modules cleanly
+   while preserving interactive instruments (.instrument-surface) and
+   VexFlow notation paper (.staff-paper).
+   ============================================================================ */
+:root[data-resolved-theme="dark"] .bg-\[\#F5F6FA\],
+:root[data-resolved-theme="dark"] .bg-\[\#F3F5FA\],
+:root[data-resolved-theme="dark"] .bg-\[\#FAFBFD\],
+:root[data-resolved-theme="dark"] .bg-\[\#F8FAFC\],
+:root[data-resolved-theme="dark"] .bg-\[\#F8F9FC\] {
+  background-color: var(--studio-surface-soft);
+}
+
+:root[data-resolved-theme="dark"] .bg-white:not(.instrument-surface *):not(.staff-paper) {
+  background-color: var(--studio-surface);
+}
+
+:root[data-resolved-theme="dark"] .bg-white\/95 {
+  background-color: rgba(21, 28, 42, 0.92);
+}
+
+:root[data-resolved-theme="dark"] .border-\[\#E3E7F0\],
+:root[data-resolved-theme="dark"] .border-\[\#F0F2F7\],
+:root[data-resolved-theme="dark"] .border-\[\#CBD3E1\],
+:root[data-resolved-theme="dark"] .border-\[\#CBD5E1\],
+:root[data-resolved-theme="dark"] .border-slate-200,
+:root[data-resolved-theme="dark"] .border-blue-100 {
+  border-color: var(--studio-border);
+}
+
+:root[data-resolved-theme="dark"] .divide-\[\#F0F2F7\] > :not(:last-child) {
+  border-color: var(--studio-border);
+}
+
+:root[data-resolved-theme="dark"] .text-\[\#141923\]:not(.instrument-surface *):not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-slate-900:not(.instrument-surface *):not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-slate-800:not(.instrument-surface *):not(.staff-paper *) {
+  color: var(--studio-ink);
+}
+
+:root[data-resolved-theme="dark"] .text-\[\#374151\]:not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-\[\#334155\]:not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-\[\#2D3648\]:not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-\[\#4B5565\]:not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-slate-700,
+:root[data-resolved-theme="dark"] .text-slate-600 {
+  color: #CBD5E1;
+}
+
+:root[data-resolved-theme="dark"] .text-\[\#5A6475\]:not(.staff-paper *),
+:root[data-resolved-theme="dark"] .text-\[\#64748B\],
+:root[data-resolved-theme="dark"] .text-\[\#475569\],
+:root[data-resolved-theme="dark"] .text-slate-500 {
+  color: var(--studio-muted);
+}
+
+:root[data-resolved-theme="dark"] .text-\[\#8E96A4\],
+:root[data-resolved-theme="dark"] .text-\[\#9CA3AF\] {
+  color: var(--studio-subtle);
+}
+
+/* Soft tinted surfaces in dark mode */
+:root[data-resolved-theme="dark"] .bg-\[\#FDF2F6\],
+:root[data-resolved-theme="dark"] .bg-\[\#FDF2F6\]\/60,
+:root[data-resolved-theme="dark"] .bg-\[\#FDE4EE\] {
+  background-color: rgba(230, 57, 115, 0.16);
+}
+:root[data-resolved-theme="dark"] .ring-\[\#F9C6D8\],
+:root[data-resolved-theme="dark"] .border-\[\#F9C6D8\] {
+  border-color: rgba(244, 114, 182, 0.35);
+  --tw-ring-color: rgba(244, 114, 182, 0.35);
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#EFF4FF\],
+:root[data-resolved-theme="dark"] .bg-blue-50 {
+  background-color: rgba(37, 99, 235, 0.18);
+}
+:root[data-resolved-theme="dark"] .text-blue-800,
+:root[data-resolved-theme="dark"] .text-\[\#1D4ED8\],
+:root[data-resolved-theme="dark"] .text-\[\#2563EB\] {
+  color: #93C5FD;
+}
+:root[data-resolved-theme="dark"] .border-\[\#BFDBFE\],
+:root[data-resolved-theme="dark"] .ring-\[\#BFDBFE\] {
+  border-color: rgba(96, 165, 250, 0.35);
+  --tw-ring-color: rgba(96, 165, 250, 0.35);
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#ECFDF5\] {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+:root[data-resolved-theme="dark"] .text-\[\#065F46\],
+:root[data-resolved-theme="dark"] .text-\[\#059669\] {
+  color: #6EE7B7;
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#FFFBEB\],
+:root[data-resolved-theme="dark"] .bg-\[\#FFF7ED\] {
+  background-color: rgba(217, 138, 22, 0.16);
+}
+:root[data-resolved-theme="dark"] .border-\[\#F3D9A4\],
+:root[data-resolved-theme="dark"] .ring-\[\#F3D9A4\] {
+  border-color: rgba(251, 191, 36, 0.35);
+  --tw-ring-color: rgba(251, 191, 36, 0.35);
+}
+:root[data-resolved-theme="dark"] .text-\[\#9A5B06\],
+:root[data-resolved-theme="dark"] .text-\[\#B45309\],
+:root[data-resolved-theme="dark"] .text-\[\#92400E\],
+:root[data-resolved-theme="dark"] .text-\[\#C2410C\] {
+  color: #FCD34D;
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#FEF2F2\] {
+  background-color: rgba(239, 68, 68, 0.16);
+}
+:root[data-resolved-theme="dark"] .text-\[\#991B1B\],
+:root[data-resolved-theme="dark"] .text-\[\#B91C1C\],
+:root[data-resolved-theme="dark"] .text-\[\#DC2626\] {
+  color: #FCA5A5;
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#F1F5F9\],
+:root[data-resolved-theme="dark"] .bg-\[\#F0F2F7\],
+:root[data-resolved-theme="dark"] .bg-\[\#E3E7F0\] {
+  background-color: #243045;
+}
+
+:root[data-resolved-theme="dark"] .bg-\[\#141923\] {
+  background-color: #1F2A3F;
+}
+
+:root[data-resolved-theme="dark"] .hover\:bg-\[\#F5F6FA\]:hover,
+:root[data-resolved-theme="dark"] .hover\:bg-\[\#FAFBFD\]:hover,
+:root[data-resolved-theme="dark"] .hover\:bg-\[\#E8ECF4\]:hover,
+:root[data-resolved-theme="dark"] .hover\:bg-white:hover {
+  background-color: #232F46;
 }

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  FileEdit,
   Pause,
   Play,
   Plus,
@@ -43,6 +44,7 @@ export const LocalTranscriber: React.FC = () => {
 
   const [trackId, setTrackId] = useState<string | null>(null);
   const [trackName, setTrackName] = useState<string>('');
+  const [audioLoaded, setAudioLoaded] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -67,6 +69,7 @@ export const LocalTranscriber: React.FC = () => {
   const [savedListOpen, setSavedListOpen] = useState(false);
   const [expandedDraftId, setExpandedDraftId] = useState<string | null>(null);
   const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
+  const [copiedCurrent, setCopiedCurrent] = useState(false);
 
   const loopBounds = useMemo(
     () => normalizeLoopBounds(pointA, pointB, duration),
@@ -207,23 +210,26 @@ export const LocalTranscriber: React.FC = () => {
 
     const barW = w / peaks.length;
     const progressRatio = duration > 0 ? currentTime / duration : 0;
+    const isDark =
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset.resolvedTheme === 'dark';
 
     peaks.forEach((p, idx) => {
       const barH = Math.max(4, p * (h - 14));
       const x = idx * barW;
       const y = (h - barH) / 2;
       const played = idx / peaks.length <= progressRatio;
-      ctx.fillStyle = played ? '#E63973' : '#CBD5E1';
+      ctx.fillStyle = played ? '#E63973' : isDark ? '#475569' : '#CBD5E1';
       ctx.fillRect(x, y, Math.max(1.5, barW - 1), barH);
     });
 
     // Playhead line
     if (duration > 0) {
       const px = progressRatio * w;
-      ctx.fillStyle = '#141923';
+      ctx.fillStyle = isDark ? '#F8FAFC' : '#141923';
       ctx.fillRect(px - 1, 0, 2, h);
     }
-  }, [peaks, currentTime, duration, loopBounds, loopEnabled]);
+  }, [peaks, currentTime, duration, loopBounds, loopEnabled, progress.settings.theme]);
 
   const handleFileSelected = async (file: File | null) => {
     if (!file || !controllerRef.current) return;
@@ -237,6 +243,7 @@ export const LocalTranscriber: React.FC = () => {
     const id = buildTrackId(file.name, file.size);
     setTrackId(id);
     setTrackName(file.name);
+    setAudioLoaded(true);
 
     const saved = progress.transcriberNotes[id];
     if (saved) {
@@ -266,9 +273,9 @@ export const LocalTranscriber: React.FC = () => {
     setLoadingFile(false);
   };
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     const ctrl = controllerRef.current;
-    if (!ctrl) return;
+    if (!ctrl || !audioLoaded) return;
     if (playing) {
       ctrl.pause();
     } else {
@@ -279,25 +286,54 @@ export const LocalTranscriber: React.FC = () => {
       }
       void ctrl.play();
     }
-  };
+  }, [audioLoaded, currentTime, loopBounds, loopEnabled, playing]);
 
-  const nudge = (deltaSec: number) => {
+  const nudge = useCallback((deltaSec: number) => {
     const ctrl = controllerRef.current;
-    if (!ctrl) return;
+    if (!ctrl || !audioLoaded) return;
     ctrl.seek(Math.max(0, Math.min(duration, ctrl.getCurrentTime() + deltaSec)));
-  };
+  }, [audioLoaded, duration]);
 
-  const handleSetA = () => {
+  const handleSetA = useCallback(() => {
+    if (!audioLoaded) return;
     const t = controllerRef.current?.getCurrentTime() ?? currentTime;
     setPointA(t);
     if (pointB !== null) setLoopEnabled(true);
-  };
+  }, [audioLoaded, currentTime, pointB]);
 
-  const handleSetB = () => {
+  const handleSetB = useCallback(() => {
+    if (!audioLoaded) return;
     const t = controllerRef.current?.getCurrentTime() ?? currentTime;
     setPointB(t);
     if (pointA !== null) setLoopEnabled(true);
-  };
+  }, [audioLoaded, currentTime, pointA]);
+
+  useEffect(() => {
+    if (!audioLoaded) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space' && tag !== 'BUTTON') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === '[') {
+        e.preventDefault();
+        handleSetA();
+      } else if (e.key === ']') {
+        e.preventDefault();
+        handleSetB();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        nudge(-2);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nudge(2);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [audioLoaded, handleSetA, handleSetB, nudge, togglePlay]);
 
   const seekFromWaveformPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (duration <= 0) return;
@@ -392,6 +428,40 @@ export const LocalTranscriber: React.FC = () => {
     }
   };
 
+  const handleCopyCurrent = async () => {
+    if (scratchBars.length === 0) return;
+    if (!navigator.clipboard?.writeText) return;
+    const text = formatScratchpadText({
+      trackName: trackName || '自由扒谱草稿',
+      keyId: guessKey,
+      bpm: tappedBpm,
+      bars: scratchBars,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCurrent(true);
+      window.setTimeout(() => setCopiedCurrent(false), 1800);
+    } catch {
+      // Ignore clipboard write failure
+    }
+  };
+
+  const handleLoadDraft = (id: string) => {
+    const pad = progress.transcriberNotes[id];
+    if (!pad) return;
+    flushPendingSave();
+    suppressNextSaveRef.current = true;
+    controllerRef.current?.pause();
+    setAudioLoaded(false);
+    setPlaying(false);
+    setTrackId(id);
+    setTrackName(pad.trackName);
+    setGuessKey(pad.keyId);
+    setTappedBpm(pad.bpm);
+    setScratchBars(pad.bars.map((b) => ({ ...b })));
+  };
+
   const handleDeleteDraft = (id: string) => {
     if (pendingSaveRef.current?.id === id) {
       pendingSaveRef.current = null;
@@ -443,11 +513,13 @@ export const LocalTranscriber: React.FC = () => {
           </div>
         )}
 
-        {!trackName ? (
+        {!audioLoaded ? (
           <div className="mt-4 rounded-2xl border-2 border-dashed border-[#CBD3E1] bg-[#F5F6FA] px-4 py-8 text-center">
             <AudioWaveform className="mx-auto h-9 w-9 text-[#8E96A4]" />
             <p className="mt-2 text-xs font-bold text-[#141923]">
-              还没有导入歌曲——点上方“选择本地音频”选一首你想扒的 Love Live! / 坂道 / J-Rock 音频
+              {trackName
+                ? `正在纯文本编辑历史草稿「${trackName}」——如需边听边改，点上方重新导入本地音频`
+                : '还没有导入歌曲——点上方“选择本地音频”选一首你想扒的 Love Live! / 坂道 / J-Rock 音频'}
             </p>
             <p className="mt-1 text-[11px] text-[#5A6475]">
               下面停靠的贝斯指板和钢琴键盘即使不导歌也可以直接弹奏试音
@@ -670,6 +742,7 @@ export const LocalTranscriber: React.FC = () => {
             octaves={1}
             keyId={guessKey}
             enableQwerty={true}
+            showQwertyHints={progress.settings.showQwertyHints ?? true}
             labelMode={progress.settings.noteLabelMode}
             scaleMidis={scaleMidis}
           />
@@ -685,14 +758,26 @@ export const LocalTranscriber: React.FC = () => {
               {trackName ? '已自动按歌名保存至本机，下次导入同一首歌自动恢复' : '导入音频后可按歌曲自动保存草稿'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setScratchBars((prev) => addScratchBar(prev, 'I', 'I'))}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#F5F6FA] px-3 py-1.5 text-xs font-bold text-[#141923] hover:bg-[#FDF2F6] hover:text-[#E63973]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            加一小节
-          </button>
+          <div className="flex items-center gap-1.5">
+            {scratchBars.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleCopyCurrent()}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#EFF4FF] px-3 py-1.5 text-xs font-bold text-[#2563EB] hover:opacity-90"
+              >
+                {copiedCurrent ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCurrent ? '已复制' : '复制当前草稿'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setScratchBars((prev) => addScratchBar(prev, 'I', 'I'))}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#F5F6FA] px-3 py-1.5 text-xs font-bold text-[#141923] hover:bg-[#FDF2F6] hover:text-[#E63973]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              加一小节
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -801,6 +886,14 @@ export const LocalTranscriber: React.FC = () => {
                           className="rounded-lg border border-[#E3E7F0] bg-white px-2.5 py-1 text-[11px] font-bold text-[#141923] hover:border-[#CBD5E1]"
                         >
                           {isExpanded ? '收起' : '展开查看'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadDraft(id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#FDF2F6] px-2.5 py-1 text-[11px] font-bold text-[#E63973] hover:opacity-90"
+                        >
+                          <FileEdit className="h-3 w-3" />
+                          载入编辑
                         </button>
                         <button
                           type="button"
