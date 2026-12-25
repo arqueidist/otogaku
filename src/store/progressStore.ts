@@ -20,6 +20,13 @@ export interface TrackScratchpad {
   updatedAt: string;
 }
 
+export interface MetronomeSessionRecord {
+  date: string;
+  minutes: number;
+  presetId: string;
+  maxBpm: number;
+}
+
 export interface UserSettings {
   noteLabelMode: NoteLabelMode;
   freeUnlock: boolean;
@@ -41,6 +48,7 @@ export interface ProgressState {
   arcadeHighScores: Record<string, number>;
   staffStats: Record<string, StaffStat>;
   transcriberNotes: Record<string, TrackScratchpad>;
+  metronomeSessions?: MetronomeSessionRecord[];
   settings: UserSettings;
 }
 
@@ -58,6 +66,7 @@ export function createDefaultProgress(): ProgressState {
     arcadeHighScores: {},
     staffStats: {},
     transcriberNotes: {},
+    metronomeSessions: [],
     settings: {
       noteLabelMode: 'both',
       freeUnlock: false,
@@ -165,6 +174,24 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
     }
   }
 
+  const metronomeSessions: MetronomeSessionRecord[] = Array.isArray(raw.metronomeSessions)
+    ? raw.metronomeSessions
+        .filter(
+          (item): item is MetronomeSessionRecord =>
+            isRecord(item) &&
+            typeof item.date === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+            typeof item.minutes === 'number' &&
+            Number.isFinite(item.minutes) &&
+            item.minutes > 0 &&
+            typeof item.presetId === 'string' &&
+            typeof item.maxBpm === 'number' &&
+            Number.isFinite(item.maxBpm) &&
+            item.maxBpm > 0
+        )
+        .slice(-200)
+    : [];
+
   const rawSettings: Record<string, unknown> = isRecord(raw.settings) ? raw.settings : {};
   const settings: UserSettings = {
     noteLabelMode:
@@ -204,6 +231,7 @@ function mergeWithDefaults(raw: ProgressState): ProgressState {
     arcadeHighScores,
     staffStats,
     transcriberNotes,
+    metronomeSessions,
     settings,
   };
 }

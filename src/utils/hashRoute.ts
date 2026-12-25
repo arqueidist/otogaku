@@ -1,6 +1,6 @@
 import type { MainTab } from '../components/AppShell';
 
-export type StudioSubTab = 'jam' | 'transcriber';
+export type StudioSubTab = 'jam' | 'metronome' | 'transcriber';
 
 export interface AppRoute {
   tab: MainTab;
@@ -45,6 +45,9 @@ export function parseHashRoute(hash: string): AppRoute {
   if (tab === 'studio' && segments[1] === 'transcriber') {
     return { tab: 'studio', lessonId: null, courseId: null, studioSubTab: 'transcriber' };
   }
+  if (tab === 'studio' && segments[1] === 'metronome') {
+    return { tab: 'studio', lessonId: null, courseId: null, studioSubTab: 'metronome' };
+  }
   return {
     tab,
     lessonId: null,
@@ -61,7 +64,9 @@ export function serializeHashRoute(route: AppRoute): string {
     return route.courseId ? `#learn/course/${encodeURIComponent(route.courseId)}` : '#learn';
   }
   if (route.tab === 'studio') {
-    return route.studioSubTab === 'transcriber' ? '#studio/transcriber' : '#studio/jam';
+    if (route.studioSubTab === 'transcriber') return '#studio/transcriber';
+    if (route.studioSubTab === 'metronome') return '#studio/metronome';
+    return '#studio/jam';
   }
   return `#${route.tab}`;
 }

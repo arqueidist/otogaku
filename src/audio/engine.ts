@@ -21,12 +21,15 @@ export interface LoopOptions {
   bpm: number;
   rate?: number;
   stems?: StemState;
+  click?: boolean;
   loop?: boolean;
+  resolveBarBpm?: (completedBars: number) => number;
   onBarChange?: (
     barIndex: number,
     chord: ResolvedChord,
     activePiano: number[],
-    activeBass: number
+    activeBass: number,
+    completedBars?: number
   ) => void;
   onBeatChange?: (barIndex: number, beatIndex: number) => void;
   onComplete?: () => void;
@@ -68,16 +71,19 @@ class OtoGakuAudioEngine {
   private kick: Tone.MembraneSynth | null = null;
   private snare: Tone.NoiseSynth | null = null;
   private hat: Tone.NoiseSynth | null = null;
+  private clickSynth: Tone.Synth | null = null;
 
   private loopEventId: number | null = null;
   private loopGen = 0;
   private seqGen = 0;
   private loopBars: ScheduledBarEvents[] = [];
   private loopStems: StemState = { piano: true, bass: true, drums: true };
+  private loopClick = false;
   private loopBpm = 120;
   private loopRate = 1;
   private loopRepeat = true;
   private loopStep = 0;
+  private loopResolveBarBpm?: LoopOptions['resolveBarBpm'];
   private loopOnBarChange?: LoopOptions['onBarChange'];
   private loopOnBeatChange?: LoopOptions['onBeatChange'];
   private loopOnComplete?: LoopOptions['onComplete'];
@@ -159,6 +165,13 @@ class OtoGakuAudioEngine {
       envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
       volume: -16,
     }).connect(hatFilter);
+
+    // Crisp woodblock-like metronome click locked to Tone.js Transport
+    this.clickSynth = new Tone.Synth({
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.001, decay: 0.032, sustain: 0, release: 0.015 },
+      volume: -4,
+    }).connect(masterLimiter);
 
     if (!this.stateChangeBound) {
       this.stateChangeBound = true;
@@ -284,6 +297,37 @@ class OtoGakuAudioEngine {
     });
   }
 
+  playMetronomeClick(accent: boolean, time?: number): void {
+    if (this.muted) return;
+    const note = accent ? 'C6' : 'G5';
+    const velocity = accent ? 0.92 : 0.6;
+    if (time !== undefined) {
+      if (!this.clickSynth) return;
+      try {
+        this.clickSynth.triggerAttackRelease(note, 0.028, time, velocity);
+      } catch {
+        // Ignore rapid trigger overlap safely
+      }
+      return;
+    }
+    if (this.isReady() && this.clickSynth) {
+      try {
+        this.clickSynth.triggerAttackRelease(note, 0.028, Tone.now() + 0.005, velocity);
+      } catch {
+        // Ignore rapid trigger overlap safely
+      }
+      return;
+    }
+    void this.unlock().then((ok) => {
+      if (!ok || !this.clickSynth || this.muted) return;
+      try {
+        this.clickSynth.triggerAttackRelease(note, 0.028, Tone.now() + 0.005, velocity);
+      } catch {
+        // Ignore rapid trigger overlap safely
+      }
+    });
+  }
+
   playSequence(
     notes: Array<{ midi: number | number[]; delayMs: number; duration?: number; instrument?: 'piano' | 'bass' }>,
     onStep?: (index: number) => void
@@ -325,8 +369,10 @@ class OtoGakuAudioEngine {
     this.loopBpm = opts.bpm;
     this.loopRate = opts.rate ?? 1;
     this.loopStems = opts.stems ?? { piano: true, bass: true, drums: true };
+    this.loopClick = opts.click ?? false;
     this.loopRepeat = opts.loop ?? true;
     this.loopStep = 0;
+    this.loopResolveBarBpm = opts.resolveBarBpm;
     this.loopOnBarChange = opts.onBarChange;
     this.loopOnBeatChange = opts.onBeatChange;
     this.loopOnComplete = opts.onComplete;
@@ -347,22 +393,37 @@ class OtoGakuAudioEngine {
       }
 
       const { barIndex, stepInBar } = pos;
+      const completedBars = Math.floor(this.loopStep / 16);
       const beat = stepInBar * 0.25;
       const bar = this.loopBars[barIndex];
       if (!bar) return;
+
+      if (stepInBar === 0 && this.loopResolveBarBpm) {
+        const nextBpm = this.loopResolveBarBpm(completedBars);
+        if (Number.isFinite(nextBpm) && nextBpm >= 40) {
+          this.loopBpm = nextBpm;
+          transport.bpm.value = Math.max(40, Math.round(this.loopBpm * this.loopRate));
+        }
+      }
+
       const secPerBeat = 60 / transport.bpm.value;
 
       if (stepInBar === 0 && this.loopOnBarChange) {
         Tone.getDraw().schedule(() => {
-          this.loopOnBarChange?.(barIndex, bar.chord, bar.chord.pianoMidis, bar.chord.bassMidi);
+          this.loopOnBarChange?.(barIndex, bar.chord, bar.chord.pianoMidis, bar.chord.bassMidi, completedBars);
         }, time);
       }
 
-      if (stepInBar % 4 === 0 && this.loopOnBeatChange) {
+      if (stepInBar % 4 === 0) {
         const beatIndex = Math.floor(stepInBar / 4);
-        Tone.getDraw().schedule(() => {
-          this.loopOnBeatChange?.(barIndex, beatIndex);
-        }, time);
+        if (this.loopClick) {
+          this.playMetronomeClick(beatIndex === 0, time);
+        }
+        if (this.loopOnBeatChange) {
+          Tone.getDraw().schedule(() => {
+            this.loopOnBeatChange?.(barIndex, beatIndex);
+          }, time);
+        }
       }
 
       if (this.loopStems.piano && this.piano) {
@@ -408,10 +469,11 @@ class OtoGakuAudioEngine {
     transport.start();
   }
 
-  updateLoopOptions(opts: Partial<{ bpm: number; rate: number; stems: StemState; bars: string[]; keyId: KeyId; style: GrooveStyle }>): void {
+  updateLoopOptions(opts: Partial<{ bpm: number; rate: number; stems: StemState; click: boolean; bars: string[]; keyId: KeyId; style: GrooveStyle }>): void {
     if (opts.bpm !== undefined) this.loopBpm = opts.bpm;
     if (opts.rate !== undefined) this.loopRate = opts.rate;
     if (opts.stems !== undefined) this.loopStems = opts.stems;
+    if (opts.click !== undefined) this.loopClick = opts.click;
     if (opts.bars && opts.keyId && opts.style) {
       const prevLen = this.loopBars.length;
       this.loopBars = compileProgressionEvents(opts.bars, opts.keyId, opts.style);

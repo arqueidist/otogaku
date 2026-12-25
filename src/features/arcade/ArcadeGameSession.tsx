@@ -20,10 +20,13 @@ import {
   normalizeMidisToOctave,
 } from './generators';
 import { audioEngine } from '../../audio/engine';
+import { LiveNoteEvent, useLiveInput } from '../../audio/LiveInputContext';
+import { mapDetectedMidiForBass } from '../../audio/pitchDetector';
 import { useAppStore } from '../../store/AppContext';
-import { formatNoteLabel, getMajorScaleMidis } from '../../theory';
+import { formatNoteLabel, getMajorScaleMidis, isSamePitchClass } from '../../theory';
 import { BassFretboard } from '../../components/instruments/BassFretboard';
 import { PianoKeyboard } from '../../components/instruments/PianoKeyboard';
+import { LiveInputBar } from '../../components/LiveInputBar';
 import { AhaCard } from '../../components/AhaCard';
 
 export interface ArcadeGameSessionProps {
@@ -40,6 +43,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
   onOpenCodex,
 }) => {
   const { progress, recordArcadeScore, updateSettings } = useAppStore();
+  const { liveActiveMidis, subscribeNoteOn } = useLiveInput();
   const modeMeta = ARCADE_MODES.find((m) => m.id === mode)!;
 
   const [questions, setQuestions] = useState<ArcadeQuestion[]>(() =>
@@ -58,8 +62,17 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
   const [isWrongRetry, setIsWrongRetry] = useState(false);
   const [finished, setFinished] = useState(false);
   const previewTimerRef = useRef<number | null>(null);
+  const builderSelectedRef = useRef<number[]>([]);
+  builderSelectedRef.current = builderSelected;
 
   const q = questions[idx];
+  const isInstrumentMode = Boolean(
+    q &&
+      (q.mode === 'bass-root' ||
+        q.mode === 'fret-key-flash' ||
+        q.mode === 'chord-builder' ||
+        q.mode === 'interval-motif')
+  );
 
   const previewButton = (item: ArcadeQuestion, reveal: boolean) => {
     const notes = item.preview;
@@ -205,6 +218,46 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
       prev.includes(midi) ? prev.filter((m) => m !== midi) : [...prev, midi]
     );
   };
+
+  // Wire live Web MIDI / Mic input into interactive instrument modes
+  const liveArcadeHandlerRef = useRef<(ev: LiveNoteEvent) => void>(() => {});
+  liveArcadeHandlerRef.current = (ev: LiveNoteEvent) => {
+    if (finished || answered || !q || !isInstrumentMode) return;
+    if (q.mode === 'bass-root') {
+      commitAnswer(mapDetectedMidiForBass(ev.midi));
+      return;
+    }
+    if (q.mode === 'fret-key-flash') {
+      commitAnswer(q.targetInstrument === 'bass' ? mapDetectedMidiForBass(ev.midi) : ev.midi);
+      return;
+    }
+    if (q.mode === 'interval-motif') {
+      handleMotifTap(ev.midi);
+      return;
+    }
+    if (q.mode === 'chord-builder' && q.builderTargetMidis) {
+      const normalized = normalizeMidisToOctave([ev.midi], 4)[0];
+      const curr = builderSelectedRef.current;
+      const alreadyHasPc = curr.some((m) => isSamePitchClass(m, normalized));
+      if (!alreadyHasPc) {
+        const next = [...curr, normalized];
+        builderSelectedRef.current = next;
+        handleBuilderToggleKey(normalized);
+        if (gradeArcadeAnswer(q, next)) {
+          commitAnswer(next);
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    return subscribeNoteOn((ev) => {
+      liveArcadeHandlerRef.current(ev);
+    });
+  }, [subscribeNoteOn]);
+
+  const liveMappedBassMidis = liveActiveMidis.map((m) => mapDetectedMidiForBass(m));
+  const liveNormalizedPianoMidis = normalizeMidisToOctave(liveActiveMidis, 4);
 
   const handleNext = () => {
     if (idx + 1 < questions.length) {
@@ -407,6 +460,19 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
         )}
 
         {/* Mode-specific Answer Surface */}
+        {isInstrumentMode && (
+          <LiveInputBar
+            compact
+            defaultPreset={
+              q.mode === 'bass-root' || (q.mode === 'fret-key-flash' && q.targetInstrument === 'bass')
+                ? 'bass'
+                : 'piano'
+            }
+            listeningLabel={answered ? undefined : '真手实弹实时判分中'}
+            className="mt-3"
+          />
+        )}
+
         <div className="mt-4">
           {q.mode === 'bass-root' && (
             <BassFretboard
@@ -414,6 +480,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
               labelMode={progress.settings.noteLabelMode}
               flipStrings={progress.settings.bassFlipView}
               onToggleFlip={() => updateSettings({ bassFlipView: !progress.settings.bassFlipView })}
+              activeMidis={liveMappedBassMidis}
               targetMidis={answered ? [q.targetBassMidi!] : []}
               onNoteDown={(midi) => commitAnswer(midi)}
             />
@@ -425,6 +492,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
               labelMode={answered ? 'cde' : 'off'}
               flipStrings={progress.settings.bassFlipView}
               onToggleFlip={() => updateSettings({ bassFlipView: !progress.settings.bassFlipView })}
+              activeMidis={liveMappedBassMidis}
               targetMidis={answered && q.targetNoteMidi !== undefined ? [q.targetNoteMidi] : []}
               onNoteDown={(midi) => commitAnswer(midi)}
             />
@@ -437,6 +505,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
               allowOctaveShift={false}
               keyId={q.keyId}
               labelMode={answered ? 'cde' : 'off'}
+              activeMidis={liveNormalizedPianoMidis}
               targetMidis={answered && q.targetNoteMidi !== undefined ? [q.targetNoteMidi] : []}
               onNoteDown={(midi) => commitAnswer(midi)}
             />
@@ -450,7 +519,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
                   <span className="ml-1 text-[#E63973]">
                     {builderSelected.length > 0
                       ? builderSelected.map((m) => formatNoteLabel(m, 'cde', q.keyId)).join(' · ')
-                      : '点击下方琴键选中或取消'}
+                      : '点击下方琴键或用 MIDI 键盘弹响组成音'}
                   </span>
                 </div>
                 {!answered && builderSelected.length > 0 && (
@@ -470,7 +539,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
                 allowOctaveShift={false}
                 keyId={q.keyId}
                 labelMode={answered || q.builderShowLabels ? 'cde' : 'off'}
-                activeMidis={builderSelected}
+                activeMidis={Array.from(new Set([...builderSelected, ...liveNormalizedPianoMidis]))}
                 targetMidis={answered ? q.builderTargetMidis : []}
                 onNoteDown={handleBuilderToggleKey}
               />
@@ -527,6 +596,7 @@ export const ArcadeGameSession: React.FC<ArcadeGameSessionProps> = ({
                 octaves={1}
                 keyId={q.keyId}
                 labelMode={progress.settings.noteLabelMode}
+                activeMidis={liveNormalizedPianoMidis}
                 scaleMidis={getMajorScaleMidis(q.keyId, 4)}
                 targetMidis={answered ? normalizeMidisToOctave(q.motifMidis, 4) : []}
                 onNoteDown={handleMotifTap}

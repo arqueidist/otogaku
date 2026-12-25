@@ -11,10 +11,13 @@ import {
   parseDegreeChord,
 } from '../../theory';
 import { audioEngine, StemState } from '../../audio/engine';
+import { useLiveInput } from '../../audio/LiveInputContext';
+import { mapDetectedMidiForBass } from '../../audio/pitchDetector';
 import { useAppStore } from '../../store/AppContext';
 import { PianoKeyboard } from '../../components/instruments/PianoKeyboard';
 import { BassFretboard } from '../../components/instruments/BassFretboard';
 import { StaffDisplay } from '../../components/instruments/StaffDisplay';
+import { LiveInputBar } from '../../components/LiveInputBar';
 
 export interface JamSandboxProps {
   onOpenCodex: (codexId: string) => void;
@@ -22,6 +25,7 @@ export interface JamSandboxProps {
 
 export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
   const { progress, updateSettings } = useAppStore();
+  const { liveActiveMidis } = useLiveInput();
 
   const [preset, setPreset] = useState<JamPreset>(JAM_PRESETS[0]);
   const [bars, setBars] = useState<string[]>(JAM_PRESETS[0].bars);
@@ -392,6 +396,8 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
 
       {/* Live Synced Staff + Instruments */}
       <div className="rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-2xs">
+        <LiveInputBar compact defaultPreset="all" className="mb-3" />
+
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1 font-semibold text-[#B45309]">
@@ -463,7 +469,7 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
               enableQwerty={true}
               showQwertyHints={progress.settings.showQwertyHints ?? true}
               labelMode={progress.settings.noteLabelMode}
-              activeMidis={livePianoMidis}
+              activeMidis={Array.from(new Set([...livePianoMidis, ...liveActiveMidis]))}
               chordMidis={currentChord.pianoMidis}
               scaleMidis={scaleMidis}
               onNoteDown={(midi) => setLivePianoMidis([midi])}
@@ -476,7 +482,12 @@ export const JamSandbox: React.FC<JamSandboxProps> = ({ onOpenCodex }) => {
               labelMode={progress.settings.noteLabelMode}
               flipStrings={progress.settings.bassFlipView}
               onToggleFlip={() => updateSettings({ bassFlipView: !progress.settings.bassFlipView })}
-              activeMidis={liveBassMidi !== null ? [liveBassMidi] : []}
+              activeMidis={Array.from(
+                new Set([
+                  ...(liveBassMidi !== null ? [liveBassMidi] : []),
+                  ...liveActiveMidis.map((m) => mapDetectedMidiForBass(m)),
+                ])
+              )}
               chordMidis={[currentChord.bassMidi, ...currentChord.pianoMidis]}
               scaleMidis={scaleMidis}
               onNoteDown={(midi) => setLiveBassMidi(midi)}

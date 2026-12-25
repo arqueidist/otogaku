@@ -3,6 +3,7 @@ import {
   isBassInputAllowed,
   generateStaffQuestion,
   gradeStaffAnswer,
+  resolveLiveBassJudgeMidi,
   StaffClefMode,
   StaffTier,
 } from '../staffQuiz';
@@ -82,5 +83,35 @@ describe('staff sight-reading quiz engine', () => {
     // Sequential 3-note piano input (any order)
     expect(gradeStaffAnswer(t4, 'piano', [...t4.writtenMidis].reverse())).toBe(true);
     expect(gradeStaffAnswer(t4, 'piano', [60, 61, 62])).toBe(false);
+  });
+
+  it('preserves raw MIDI octave in strict bass mode (rejecting G4=67 for target G3=55) while allowing pitch-class folding in smart mode', () => {
+    const bassG3Question = {
+      ...generateStaffQuestion('bass', 3),
+      writtenMidis: [67], // Written G4 on bass clef
+      soundingMidis: [55], // Sounding G3 (G string fret 12)
+    };
+
+    // Strict octave mode (smartOctave = false): NO octave folding
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(55, 55, false))
+    ).toBe(true);
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(67, 55, false))
+    ).toBe(false);
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(43, 55, false))
+    ).toBe(false);
+
+    // Smart octave mode (smartOctave = true): accepts octave-folded pitch class, still rejects wrong pitch class
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(67, 55, true))
+    ).toBe(true);
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(43, 55, true))
+    ).toBe(true);
+    expect(
+      gradeStaffAnswer(bassG3Question, 'bass', resolveLiveBassJudgeMidi(68, 55, true))
+    ).toBe(false);
   });
 });

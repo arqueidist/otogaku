@@ -1,5 +1,6 @@
 import React, { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AppProvider } from './store/AppContext';
+import { LiveInputProvider } from './audio/LiveInputContext';
 import { AppShell, MainTab } from './components/AppShell';
 import { CodexDrawer } from './components/CodexDrawer';
 import { QuestMap } from './features/quest/QuestMap';
@@ -203,11 +204,12 @@ export const App: React.FC = () => {
 
   return (
     <AppProvider>
-      <AppShell
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        onOpenCodex={() => openCodex()}
-      >
+      <LiveInputProvider>
+        <AppShell
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          onOpenCodex={() => openCodex()}
+        >
         {activeTab === 'quest' &&
           (route.lessonId ? (
             <LessonRunner
@@ -280,6 +282,7 @@ export const App: React.FC = () => {
           </button>
         </div>
       )}
+      </LiveInputProvider>
     </AppProvider>
   );
 };

@@ -12,6 +12,7 @@ import {
   getTodayIso,
   importBackupCode,
   loadProgress,
+  MetronomeSessionRecord,
   ProgressState,
   recordActivity,
   saveProgress,
@@ -26,6 +27,7 @@ interface AppContextValue {
   unlockCodex: (codexIds: string[]) => void;
   recordArcadeScore: (modeKey: string, score: number, xpGain: number) => void;
   recordStaffAttempt: (bucketKey: string, isCorrect: boolean, sprintScore?: number) => void;
+  recordMetronomeSession?: (session: Omit<MetronomeSessionRecord, 'date'> & { date?: string }) => void;
   saveTrackScratchpad: (trackId: string, pad: TrackScratchpad) => void;
   deleteTrackScratchpad: (trackId: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
@@ -172,6 +174,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  const recordMetronomeSession = useCallback(
+    (session: Omit<MetronomeSessionRecord, 'date'> & { date?: string }) => {
+      const date = session.date ?? getTodayIso();
+      setProgress((prev) => {
+        const xpGain = Math.max(15, Math.round(session.minutes * 4));
+        const withActivity = recordActivity(prev, date, xpGain);
+        const existing = withActivity.metronomeSessions ?? [];
+        return {
+          ...withActivity,
+          metronomeSessions: [
+            ...existing,
+            {
+              date,
+              minutes: Math.max(1, Math.round(session.minutes)),
+              presetId: session.presetId,
+              maxBpm: Math.max(40, Math.round(session.maxBpm)),
+            },
+          ].slice(-200),
+        };
+      });
+    },
+    []
+  );
+
   const saveTrackScratchpad = useCallback((trackId: string, pad: TrackScratchpad) => {
     setProgress((prev) => ({
       ...prev,
@@ -221,6 +247,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unlockCodex,
       recordArcadeScore,
       recordStaffAttempt,
+      recordMetronomeSession,
       saveTrackScratchpad,
       deleteTrackScratchpad,
       updateSettings,
@@ -234,6 +261,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unlockCodex,
       recordArcadeScore,
       recordStaffAttempt,
+      recordMetronomeSession,
       saveTrackScratchpad,
       deleteTrackScratchpad,
       updateSettings,

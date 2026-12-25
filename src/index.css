@@ -215,6 +215,11 @@
   border-color: var(--studio-border);
 }
 
+:root[data-resolved-theme="dark"] .ring-\[\#E3E7F0\],
+:root[data-resolved-theme="dark"] .ring-\[\#CBD3E1\] {
+  --tw-ring-color: var(--studio-border);
+}
+
 :root[data-resolved-theme="dark"] .divide-\[\#F0F2F7\] > :not(:last-child) {
   border-color: var(--studio-border);
 }

@@ -12,6 +12,7 @@ import {
   soundingBassToWrittenMidi,
   writtenBassToSoundingMidi,
 } from '../../theory';
+import { mapDetectedMidiForBass } from '../../audio/pitchDetector';
 
 export type StaffClefMode = 'treble' | 'bass' | 'grand';
 export type StaffTier = 1 | 2 | 3 | 4;
@@ -268,4 +269,21 @@ export function gradeStaffAnswer(
   }
 
   return false;
+}
+
+/**
+ * Resolves a live MIDI/Mic note for StaffTrainer bass clef scoring.
+ * - Strict octave mode (smartOctave === false): preserves raw MIDI octave with NO octave folding.
+ * - Smart octave mode (smartOctave === true): folds into bass range and accepts pitch-class match.
+ */
+export function resolveLiveBassJudgeMidi(
+  playedMidi: number,
+  targetSoundingMidi: number,
+  smartOctave: boolean
+): number {
+  if (!smartOctave) {
+    return playedMidi;
+  }
+  const mapped = mapDetectedMidiForBass(playedMidi);
+  return isSamePitchClass(mapped, targetSoundingMidi) ? targetSoundingMidi : mapped;
 }

@@ -17,6 +17,7 @@ import {
   isBassInputAllowed,
   NOTE_BUTTONS_ACCIDENTAL,
   NOTE_BUTTONS_NATURAL,
+  resolveLiveBassJudgeMidi,
   STAFF_TIERS,
   StaffAnswerPayload,
   StaffClefMode,
@@ -27,9 +28,19 @@ import {
 import { StaffDisplay } from '../../components/instruments/StaffDisplay';
 import { PianoKeyboard } from '../../components/instruments/PianoKeyboard';
 import { BassFretboard } from '../../components/instruments/BassFretboard';
+import { LiveInputBar } from '../../components/LiveInputBar';
 import { useAppStore } from '../../store/AppContext';
 import { audioEngine } from '../../audio/engine';
-import { formatNoteLabel, getKeyInfo, getMajorScaleMidis } from '../../theory';
+import { useLiveInput, LiveNoteEvent } from '../../audio/LiveInputContext';
+import { mapDetectedMidiForBass } from '../../audio/pitchDetector';
+import {
+  formatNoteLabel,
+  getKeyInfo,
+  getMajorScaleMidis,
+  isSamePitchClass,
+  normalizePc,
+  pitchClassName,
+} from '../../theory';
 
 export interface StaffTrainerProps {
   onOpenCodex: (codexId: string) => void;
@@ -232,11 +243,13 @@ function StaffDrill({interval}:{interval:boolean}) {
 
 const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
   const { progress, recordStaffAttempt, updateSettings } = useAppStore();
+  const { isAnyInputActive, liveActiveMidis, midiActiveMidis, subscribeNoteOn } = useLiveInput();
 
   const [clef, setClef] = useState<StaffClefMode>('treble');
   const [tier, setTier] = useState<StaffTier>(1);
   const [inputMode, setInputMode] = useState<StaffInputMode>('piano');
   const [playMode, setPlayMode] = useState<'practice' | 'sprint'>('practice');
+  const [smartOctave, setSmartOctave] = useState(true);
 
   const [question, setQuestion] = useState<StaffQuestion>(() => generateStaffQuestion('treble', 1));
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -246,6 +259,8 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
   const [pickedChord, setPickedChord] = useState<string | null>(null);
   const [pickedInv, setPickedInv] = useState<'root' | 'inv' | null>(null);
   const [pianoChordNotes, setPianoChordNotes] = useState<number[]>([]);
+  const chordBufferRef = useRef<number[]>([]);
+  const lastChordNoteTimeRef = useRef<number>(0);
 
   // 2-minute Sprint state
   const [sprintActive, setSprintActive] = useState(false);
@@ -280,6 +295,7 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
     setPickedChord(null);
     setPickedInv(null);
     setPianoChordNotes([]);
+    chordBufferRef.current = [];
   };
 
   useEffect(() => {
@@ -335,9 +351,10 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
     }
   };
 
-  const submitAnswer = (payload: StaffAnswerPayload) => {
+  const submitAnswer = (payload: StaffAnswerPayload, modeOverride?: StaffInputMode) => {
     if (playMode === 'sprint' && !sprintActive) return;
-    const ok = gradeStaffAnswer(question, inputMode, payload);
+    const effectiveMode = modeOverride ?? inputMode;
+    const ok = gradeStaffAnswer(question, effectiveMode, payload);
 
     if (ok) {
       const nextStreak = streak + 1;
@@ -379,11 +396,85 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
     }
     const next = [...pianoChordNotes, midi];
     setPianoChordNotes(next);
+    chordBufferRef.current = next;
     if (next.length >= question.writtenMidis.length) {
-      submitAnswer(next);
+      submitAnswer(next, 'piano');
       setPianoChordNotes([]);
+      chordBufferRef.current = [];
     }
   };
+
+  // Real-time Web MIDI & Microphone judging
+  const liveHandlerRef = useRef<(ev: LiveNoteEvent) => void>(() => {});
+  liveHandlerRef.current = (ev: LiveNoteEvent) => {
+    if (sprintDone) return;
+    if (playMode === 'sprint' && (!sprintActive || feedback !== null)) return;
+    if (playMode === 'practice' && feedback?.ok) return;
+
+    if (question.tier === 4) {
+      const now = Date.now();
+      const heldSet = ev.source === 'midi' ? midiActiveMidis : [];
+      const recentBuffer =
+        now - lastChordNoteTimeRef.current <= 1800 ? chordBufferRef.current : [];
+      const base = [...recentBuffer, ...heldSet, ev.midi];
+      lastChordNoteTimeRef.current = now;
+
+      // Deduplicate by pitch class so octave doubling on MIDI doesn't inflate chord note count
+      const uniqueByPc: number[] = [];
+      const seenPc = new Set<number>();
+      for (const m of base) {
+        const pc = normalizePc(m);
+        if (!seenPc.has(pc)) {
+          seenPc.add(pc);
+          uniqueByPc.push(m);
+        }
+      }
+
+      chordBufferRef.current = uniqueByPc;
+      setPianoChordNotes(uniqueByPc);
+
+      if (uniqueByPc.length >= question.writtenMidis.length) {
+        submitAnswer(uniqueByPc, 'piano');
+        chordBufferRef.current = [];
+        setPianoChordNotes([]);
+      }
+      return;
+    }
+
+    const targetWritten = question.writtenMidis[0];
+    const targetSounding = question.soundingMidis[0];
+
+    if (inputMode === 'bass' && bassAllowed) {
+      const judgedMidi = resolveLiveBassJudgeMidi(ev.midi, targetSounding, smartOctave);
+      submitAnswer(judgedMidi, 'bass');
+      return;
+    }
+
+    if (inputMode === 'buttons') {
+      const noteName = pitchClassName(ev.midi, getKeyInfo(question.keyId).preferFlats);
+      submitAnswer(noteName, 'buttons');
+      return;
+    }
+
+    // Piano mode (Tier 1-3)
+    const judgedMidi =
+      smartOctave && question.tier === 3 && isSamePitchClass(ev.midi, targetWritten)
+        ? targetWritten
+        : ev.midi;
+    submitAnswer(judgedMidi, 'piano');
+  };
+
+  useEffect(() => {
+    return subscribeNoteOn((ev) => {
+      liveHandlerRef.current(ev);
+    });
+  }, [subscribeNoteOn]);
+
+  const liveMappedBassMidis = liveActiveMidis.map((m) => mapDetectedMidiForBass(m));
+  const mergedPianoActiveMidis =
+    liveActiveMidis.length > 0
+      ? Array.from(new Set([...pianoChordNotes, ...liveActiveMidis]))
+      : pianoChordNotes;
 
   const handleChordButtonPick = (chordLabel: string | null, inv: 'root' | 'inv' | null) => {
     const nextChord = chordLabel ?? pickedChord;
@@ -566,13 +657,34 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
       ) : (
         /* Active Quiz Surface */
         <div className="rounded-3xl border border-[#E3E7F0] bg-white p-4 shadow-xs sm:p-5">
+          <LiveInputBar
+            compact
+            defaultPreset={inputMode === 'bass' ? 'bass' : 'piano'}
+            listeningLabel="真手实弹实时判分中"
+            className="mb-3"
+          />
+
           {/* Status line */}
-          <div className="mb-2.5 flex items-center justify-between text-xs font-bold tabular-nums">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
             <span className="text-[#5A6475]">
               调号：{getKeyInfo(question.keyId).label}
-              {tier === 3 && inputMode === 'piano' && ' · 需按准精确八度'}
+              {tier === 3 && inputMode === 'piano' && !smartOctave && ' · 需按准精确八度'}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isAnyInputActive && tier <= 3 && (
+                <button
+                  type="button"
+                  aria-pressed={smartOctave}
+                  onClick={() => setSmartOctave((v) => !v)}
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
+                    smartOctave
+                      ? 'bg-[#EFF4FF] text-[#2563EB] ring-1 ring-[#BFDBFE]'
+                      : 'border border-[#E3E7F0] bg-white text-[#5A6475]'
+                  }`}
+                >
+                  {smartOctave ? '智能八度匹配' : '严格八度判分'}
+                </button>
+              )}
               {playMode === 'sprint' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F6] px-2.5 py-0.5 text-[#E63973]">
                   <Clock className="h-3.5 w-3.5" />
@@ -731,6 +843,7 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
                 labelMode={playMode === 'sprint' ? 'off' : progress.settings.noteLabelMode}
                 flipStrings={progress.settings.bassFlipView}
                 onToggleFlip={() => updateSettings({ bassFlipView: !progress.settings.bassFlipView })}
+                activeMidis={liveMappedBassMidis}
                 targetMidis={feedback && !feedback.ok ? question.soundingMidis : []}
                 onNoteDown={(midi) => submitAnswer(midi)}
               />
@@ -742,12 +855,15 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
                       已按组成音（{pianoChordNotes.length}/3）：
                       {pianoChordNotes
                         .map((m) => formatNoteLabel(m, 'cde', question.keyId))
-                        .join(' - ') || '请依次按下 3 个音'}
+                        .join(' - ') || '请依次按下或用 MIDI 同时弹出 3 个音'}
                     </span>
                     {pianoChordNotes.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setPianoChordNotes([])}
+                        onClick={() => {
+                          setPianoChordNotes([]);
+                          chordBufferRef.current = [];
+                        }}
                         className="font-bold text-[#E63973]"
                       >
                         清空
@@ -761,7 +877,7 @@ const Ladder: React.FC<StaffTrainerProps> = ({ onOpenCodex }) => {
                   allowOctaveShift={tier === 3}
                   keyId={question.keyId}
                   labelMode={playMode === 'sprint' ? 'off' : progress.settings.noteLabelMode}
-                  activeMidis={pianoChordNotes}
+                  activeMidis={mergedPianoActiveMidis}
                   targetMidis={feedback && !feedback.ok ? question.writtenMidis : []}
                   onNoteDown={handlePianoTier4Tap}
                 />
